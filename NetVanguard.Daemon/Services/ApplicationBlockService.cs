@@ -72,7 +72,7 @@ public sealed class ApplicationBlockService(IFirewallManagerService firewall)
     private void Block(string executablePath)
     {
         var existing = FindBlockRules(executablePath).ToList();
-        var added = new List<string>();
+        var undo = new List<Action>();
         try
         {
             foreach (var direction in new[] { FirewallDirection.Outbound, FirewallDirection.Inbound })
@@ -81,7 +81,9 @@ public sealed class ApplicationBlockService(IFirewallManagerService firewall)
                 var rule = existing.Find(candidate => string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase));
                 if (rule != null)
                 {
-                    if (!rule.Enabled) firewall.SetRuleEnabled(rule.Name, true);
+                    if (rule.Enabled) continue;
+                    firewall.SetRuleEnabled(rule.Name, true);
+                    undo.Add(() => firewall.SetRuleEnabled(rule.Name, false));
                     continue;
                 }
 
@@ -94,13 +96,13 @@ public sealed class ApplicationBlockService(IFirewallManagerService firewall)
                     Direction = direction,
                     Enabled = true
                 });
-                added.Add(name);
+                undo.Add(() => firewall.DeleteRule(name));
             }
         }
         catch
         {
             // Do not leave an app half blocked after reporting a failure.
-            foreach (var name in added) firewall.DeleteRule(name);
+            foreach (var action in undo) action();
             throw;
         }
     }
