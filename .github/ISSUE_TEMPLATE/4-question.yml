@@ -1,0 +1,20 @@
+name: Question
+description: Ask how something works.
+title: "[Question]: "
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to know?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you already tried or read?
+  - type: input
+    id: version
+    attributes:
+      label: Net-Vanguard version
+      description: If it matters for your question. Shown in Settings under "About Net-Vanguard".

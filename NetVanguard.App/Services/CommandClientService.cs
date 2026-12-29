@@ -16,7 +16,7 @@ namespace NetVanguard.App.Services
         {
             try
             {
-                using var client = new NamedPipeClientStream(".", PipeConstants.CommandPipeName, PipeDirection.InOut);
+                using var client = new NamedPipeClientStream(".", PipeConstants.CommandPipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
                 await client.ConnectAsync(1000, token); // Wait max 1 second for daemon
                 
                 using var reader = new StreamReader(client, leaveOpen: true);
@@ -66,6 +66,49 @@ namespace NetVanguard.App.Services
         public async Task<bool> DeleteRuleAsync(string ruleName, CancellationToken token = default)
         {
             var response = await SendCommandAsync(new CommandMessage { Command = CommandType.DeleteRule, Payload = ruleName }, token);
+            return response?.Success ?? false;
+        }
+
+        public async Task<(bool? IsBlocked, string? Problem)> IsApplicationBlockedAsync(string executablePath)
+        {
+            var response = await SendWithTimeoutAsync(CommandType.IsApplicationBlocked, executablePath);
+            return response is { Success: true, Payload: { } payload }
+                ? (JsonSerializer.Deserialize<bool>(payload), null)
+                : (null, DescribeProblem(response));
+        }
+
+        public async Task<string?> SetApplicationBlockedAsync(string executablePath, bool blocked) =>
+            DescribeProblem(await SendWithTimeoutAsync(CommandType.SetApplicationBlocked, JsonSerializer.Serialize(new ApplicationBlockRequest(executablePath, blocked))));
+
+        public async Task<string?> SetProcessLimitAsync(string processName, long? quotaBytes, long? bytesPerSecond) =>
+            DescribeProblem(await SendWithTimeoutAsync(CommandType.SetLimit, JsonSerializer.Serialize(new TrafficLimitConfiguration
+            {
+                TargetType = LimitTargetType.Process,
+                TargetName = processName,
+                DataQuotaBytes = quotaBytes,
+                ThrottleLimitBps = bytesPerSecond
+            })));
+
+        private async Task<CommandResponse?> SendWithTimeoutAsync(CommandType command, string payload)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            return await SendCommandAsync(new CommandMessage { Command = command, Payload = payload }, timeout.Token);
+        }
+
+        private static string? DescribeProblem(CommandResponse? response) => response switch
+        {
+            { Success: true } => null,
+            null => "The background service didn't respond.",
+            _ => response.ErrorMessage ?? "The background service reported an unknown problem."
+        };
+
+        public async Task<bool> RequestShutdownAsync(CancellationToken token = default)
+        {
+            // Limited, so a daemon that is stuck cannot keep the app from closing.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(3));
+
+            var response = await SendCommandAsync(new CommandMessage { Command = CommandType.Shutdown }, timeout.Token);
             return response?.Success ?? false;
         }
     }

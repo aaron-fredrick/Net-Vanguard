@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
 using NetVanguard.Core.Models;
 using NetVanguard.Core.Services;
 
@@ -12,13 +13,20 @@ namespace NetVanguard.Daemon.Services
         private const string PROG_ID_FWPOLICY2 = "HNetCfg.FwPolicy2";
         private const string PROG_ID_FWRULE = "HNetCfg.FWRule";
 
+        private readonly ILogger<WindowsFirewallService> _logger;
+
+        public WindowsFirewallService(ILogger<WindowsFirewallService> logger)
+        {
+            _logger = logger;
+        }
+
         public IEnumerable<FirewallRuleModel> GetAllRules()
         {
             var results = new List<FirewallRuleModel>();
             try
             {
                 Type typeFwPolicy2 = Type.GetTypeFromProgID(PROG_ID_FWPOLICY2);
-                if (typeFwPolicy2 == null) return results;
+                if (typeFwPolicy2 == null) throw new InvalidOperationException("Windows Firewall is not available on this PC.");
 
                 dynamic fwPolicy2 = Activator.CreateInstance(typeFwPolicy2);
                 dynamic rules = fwPolicy2.Rules;
@@ -49,19 +57,24 @@ namespace NetVanguard.Daemon.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[Error] WindowsFirewallService Get Rules: {ex.Message}");
+                _logger.LogError(ex, "Could not read the firewall rules.");
+                throw; // An empty list would look like nothing is blocked.
             }
             return results;
         }
 
         public void AddRule(FirewallRuleModel rule)
         {
+            if (FirewallRuleValidator.FindProblem(rule) is { } problem)
+                throw new ArgumentException(problem, nameof(rule));
+
             try
             {
                 Type typeFwPolicy2 = Type.GetTypeFromProgID(PROG_ID_FWPOLICY2);
                 Type typeFwRule = Type.GetTypeFromProgID(PROG_ID_FWRULE);
 
-                if (typeFwPolicy2 == null || typeFwRule == null) return;
+                if (typeFwPolicy2 == null || typeFwRule == null)
+                    throw new InvalidOperationException("Windows Firewall is not available on this PC.");
 
                 dynamic fwPolicy2 = Activator.CreateInstance(typeFwPolicy2);
                 dynamic fwRule = Activator.CreateInstance(typeFwRule);
@@ -81,7 +94,7 @@ namespace NetVanguard.Daemon.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[Error] WindowsFirewallService Add Rule: {ex.Message}");
+                _logger.LogError(ex, "Could not add firewall rule {RuleName}.", rule.Name);
                 throw;
             }
         }
@@ -102,7 +115,7 @@ namespace NetVanguard.Daemon.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[Error] WindowsFirewallService Enabled Rule: {ex.Message}");
+                _logger.LogError(ex, "Could not change firewall rule {RuleName}.", ruleName);
                 throw;
             }
         }
@@ -119,7 +132,7 @@ namespace NetVanguard.Daemon.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[Error] WindowsFirewallService Delete Rule: {ex.Message}");
+                _logger.LogError(ex, "Could not delete firewall rule {RuleName}.", ruleName);
                 throw;
             }
         }

@@ -1,55 +1,78 @@
-name: Build and Release
+name: Release
 
+# Pushing a tag such as v0.2.0 or v0.2.0-beta.1 tests and builds that version, and prepares a draft release.
+# Nothing is public until the draft is published on GitHub.
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ["v*"]
+
+permissions:
+  contents: read
 
 jobs:
-  build-release:
-    name: Build and Release
+  test:
+    name: Test
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Package (${{ matrix.architecture }})
+    needs: test
     runs-on: windows-latest
+    timeout-minutes: 30
     strategy:
       matrix:
-        arch: [x64, x86, arm64]
-
+        architecture: [x64, x86, arm64]
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Setup .NET 8
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 8.0.x
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
 
-    - name: Remove Existing Workloads
-      run: |
-        dotnet workload clean
-        
-    - name: Install Correct Workloads
-      run: |
-        dotnet workload install wasm-tools --skip-manifest-update
-        
-    - name: Restore dependencies
-      run: dotnet restore NetVanguard.sln
-      
-    - name: Publish Daemon (${{ matrix.arch }})
-      run: dotnet publish NetVanguard.Daemon/NetVanguard.Daemon.csproj -c Release -r win-${{ matrix.arch }} --self-contained true -p:PublishSingleFile=true -o publish/daemon-${{ matrix.arch }}
+      - name: Build the zip file
+        run: ./scripts/Publish.ps1 -Architecture $env:ARCHITECTURE -Version $env:GITHUB_REF_NAME.Substring(1)
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
 
-    - name: Publish App (${{ matrix.arch }})
-      run: dotnet publish NetVanguard.App/NetVanguard.App.csproj -c Release -r win-${{ matrix.arch }} --self-contained true -p:PublishSingleFile=true -o publish/app-${{ matrix.arch }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.architecture }}
+          path: |
+            publish/*.zip
+            publish/*.sha256
+          if-no-files-found: error
+          retention-days: 7
 
-    - name: Create Zip Archive
-      run: |
-        mkdir NetVanguard-${{ matrix.arch }}
-        cp -r publish/daemon-${{ matrix.arch }}/* NetVanguard-${{ matrix.arch }}/
-        cp -r publish/app-${{ matrix.arch }}/* NetVanguard-${{ matrix.arch }}/
-        Compress-Archive -Path NetVanguard-${{ matrix.arch }} -DestinationPath NetVanguard-${{ matrix.arch }}.zip
+  draft-release:
+    name: Draft the release
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # Create the release
+      id-token: write # Sign the build record
+      attestations: write # Store the build record
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
 
-    - name: Release Note Generation
-      if: startsWith(github.ref, 'refs/tags/v')
-      uses: softprops/action-gh-release@v2
-      with:
-        files: NetVanguard-${{ matrix.arch }}.zip
-        generate_release_notes: true
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check the files
+        run: sha256sum --check -- *.sha256
+
+      - name: Record where the files were built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: "*.zip"
+
+      - name: Create the draft
+        run: |
+          options=(--draft --verify-tag --generate-notes --title "Net-Vanguard ${GITHUB_REF_NAME#v}")
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${options[@]}" -- *.zip *.sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

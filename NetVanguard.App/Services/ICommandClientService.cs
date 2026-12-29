@@ -11,5 +11,15 @@ namespace NetVanguard.App.Services
         Task<bool> AddRuleAsync(FirewallRuleModel rule, CancellationToken token = default);
         Task<bool> SetRuleEnabledAsync(string ruleName, bool enabled, CancellationToken token = default);
         Task<bool> DeleteRuleAsync(string ruleName, CancellationToken token = default);
+        /// <summary>Whether Net-Vanguard blocks the app, or null and the reason when that is not known.</summary>
+        Task<(bool? IsBlocked, string? Problem)> IsApplicationBlockedAsync(string executablePath);
+
+        /// <summary>Returns why the change failed, or null once Windows has applied it.</summary>
+        Task<string?> SetApplicationBlockedAsync(string executablePath, bool blocked);
+
+        /// <summary>Returns why the limit was not saved, or null when it was. A null limit means none.</summary>
+        Task<string?> SetProcessLimitAsync(string processName, long? quotaBytes, long? bytesPerSecond);
+
+        Task<bool> RequestShutdownAsync(CancellationToken token = default);
     }
 }

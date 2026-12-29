@@ -1,0 +1,23 @@
+name: Documentation problem
+description: Something in the documentation is wrong, missing or unclear.
+title: "[Docs]: "
+labels: [documentation]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Where is it?
+      description: A link, or the file and section.
+      placeholder: README.md, "Build and run"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What should it say instead?

@@ -8,8 +8,14 @@ namespace NetVanguard.Core.Models
         DeleteRule,
         SetLimit,
         GetLimits,
-        DeleteLimit
+        DeleteLimit,
+        Shutdown,
+        SetApplicationBlocked,
+        IsApplicationBlocked
     }
+
+    /// <summary>For SetApplicationBlocked. IsApplicationBlocked takes the path alone and returns a JSON boolean.</summary>
+    public record ApplicationBlockRequest(string ExecutablePath, bool Blocked);
 
     public class CommandMessage
     {

@@ -33,7 +33,8 @@ public class Worker : BackgroundService
             {
                 await _pipeServer.BroadcastUpdateAsync(message, stoppingToken);
                 
-                _logger.LogInformation($"Broadcasted update: {message.Applications.Count} apps, {message.Adapters.Count} adapters, {message.Domains.Count} domains.");
+                _logger.LogDebug("Broadcast {ApplicationCount} apps, {AdapterCount} adapters and {DomainCount} domains.",
+                    message.Applications.Count, message.Adapters.Count, message.Domains.Count);
             };
 
             _trafficAggregationService.StartAggregating();
