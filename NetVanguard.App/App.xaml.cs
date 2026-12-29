@@ -1,4 +1,8 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Navigation;
+using NetVanguard.App.Services;
+using NetVanguard.Core.Logging;
 using System.Diagnostics;
 using System.Security.Principal;
 using System.IO;
@@ -15,6 +19,13 @@ namespace NetVanguard.App
 
         public new static App Current => (App)Application.Current;
         public Window? MainWindow { get; private set; }
+        public BackgroundServiceController BackgroundService { get; private set; } = null!;
+
+        private readonly ILoggerFactory _loggerFactory = LoggerFactory.Create(logging => logging
+            .AddOtlpFile(new OtlpFileLoggerOptions { FileName = "app", ServiceName = "net-vanguard-app" }));
+        private readonly ILogger<App> _logger;
+        private TrayIcon? _trayIcon;
+        private bool _isQuitting;
         
         public static NetVanguard.App.Services.SettingsService AppSettings { get; } = new NetVanguard.App.Services.SettingsService();
 
@@ -24,6 +35,7 @@ namespace NetVanguard.App
         /// </summary>
         public App()
         {
+            _logger = _loggerFactory.CreateLogger<App>();
             this.InitializeComponent();
             this.UnhandledException += OnUnhandledException;
         }
@@ -31,7 +43,8 @@ namespace NetVanguard.App
         private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
         {
             string errorDetails = $"Unhandled Exception: {e.Message}\n\nStack Trace:\n{e.Exception?.StackTrace}";
-            Debug.WriteLine(errorDetails);
+            _logger.LogCritical(e.Exception, "The app is closing because of an unhandled error.");
+            _loggerFactory.Dispose();
             
             // Show a native Win32 message box as a last resort
             // MB_ICONERROR = 0x00000010L, MB_OK = 0x00000000L
@@ -47,13 +60,20 @@ namespace NetVanguard.App
         /// <param name="e">Details about the launch request and process.</param>
         protected override void OnLaunched(LaunchActivatedEventArgs e)
         {
+            if (SingleInstance.TryShowRunningApp())
+            {
+                Exit();
+                return;
+            }
+
             if (!IsRunAsAdmin())
             {
                 Elevate();
                 return;
             }
 
-            EnsureDaemonRunning();
+            BackgroundService = new BackgroundServiceController(
+                new CommandClientService(), _loggerFactory.CreateLogger<BackgroundServiceController>(), Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
 
             MainWindow = new Window();
 
@@ -72,6 +92,7 @@ namespace NetVanguard.App
                 {
                     fe.RequestedTheme = theme;
                 }
+                ApplyTitleBarTheme(theme);
             };
 
             _ = rootFrame.Navigate(typeof(MainPage), e.Arguments);
@@ -81,13 +102,142 @@ namespace NetVanguard.App
             var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(MainWindow!);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
             var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
-            appWindow.Resize(new Windows.Graphics.SizeInt32 { Width = 1100, Height = 800 });
+            appWindow.Resize(GetInitialSize(hwnd, windowId));
+            appWindow.SetIcon(IconPath);
+            appWindow.Closing += OnWindowClosing;
             
-            MainWindow!.Activate();
+            // Windows starts the app in the background when the user signs in.
+            if (!Environment.GetCommandLineArgs().Contains(StartupTask.BackgroundArgument)) MainWindow!.Activate();
             
             // Modern Title Bar integration
             MainWindow.ExtendsContentIntoTitleBar = true;
+            ApplyTitleBarTheme(AppSettings.Theme);
+
+            CreateTrayIcon();
+            _ = BackgroundService.StartAsync();
         }
+
+        /// <summary>1100 by 800 at 100% display scaling, enlarged to match the scaling but never beyond the screen.</summary>
+        private static Windows.Graphics.SizeInt32 GetInitialSize(IntPtr window, Microsoft.UI.WindowId windowId)
+        {
+            double scale = GetDpiForWindow(window) / 96.0;
+            var screen = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Nearest).WorkArea;
+            return new((int)Math.Min(1100 * scale, screen.Width), (int)Math.Min(800 * scale, screen.Height));
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr window);
+
+        /// <summary>Keeps the minimize, maximize and close buttons visible in either theme.</summary>
+        private void ApplyTitleBarTheme(ElementTheme theme) => MainWindow!.AppWindow.TitleBar.PreferredTheme = theme switch
+        {
+            ElementTheme.Light => TitleBarTheme.Light,
+            ElementTheme.Dark => TitleBarTheme.Dark,
+            _ => TitleBarTheme.UseDefaultAppMode
+        };
+
+        private static string IconPath => Path.Combine(AppContext.BaseDirectory, "Assets", "NetVanguard.ico");
+
+        private void CreateTrayIcon()
+        {
+            _trayIcon = new TrayIcon(IconPath, DescribeService(), BuildTrayMenu);
+            _trayIcon.OpenRequested += (_, _) => ShowMainWindow();
+            _trayIcon.NotificationClicked += (_, _) => ShowMainWindow();
+
+            BackgroundService.StateChanged += (_, _) => _trayIcon.SetTooltip(DescribeService());
+            BackgroundService.StoppedUnexpectedly += (_, _) =>
+            {
+                // The banner in the window already says this when the window is open.
+                if (!MainWindow!.AppWindow.IsVisible)
+                    _trayIcon.ShowNotification("Net-Vanguard has stopped monitoring", "The background service isn't running. Click to open Net-Vanguard and restart it.", isWarning: true);
+            };
+        }
+
+        private string DescribeService() => BackgroundService.State switch
+        {
+            BackgroundServiceState.Running => "Net-Vanguard: monitoring",
+            BackgroundServiceState.Starting => "Net-Vanguard: starting",
+            BackgroundServiceState.Stopping => "Net-Vanguard: stopping",
+            _ => "Net-Vanguard: not monitoring"
+        };
+
+        private IReadOnlyList<TrayMenuItem> BuildTrayMenu()
+        {
+            var state = BackgroundService.State;
+            bool isBusy = state is BackgroundServiceState.Starting or BackgroundServiceState.Stopping;
+            bool isRunning = state == BackgroundServiceState.Running;
+
+            return
+            [
+                new("Open Net-Vanguard", ShowMainWindow, IsDefault: true),
+                new(null),
+                new(DescribeService()),
+                new(isRunning ? "Restart background service" : "Start background service",
+                    isBusy ? null : () => _ = isRunning ? BackgroundService.RestartAsync() : BackgroundService.StartAsync()),
+                new("Open logs folder", OpenLogsFolder),
+                new(null),
+                new("Quit Net-Vanguard", () => _ = QuitAsync())
+            ];
+        }
+
+        private void OnWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+        {
+            if (_isQuitting) return;
+            args.Cancel = true;
+
+            if (!AppSettings.KeepRunningInTray)
+            {
+                _ = QuitAsync();
+                return;
+            }
+
+            sender.Hide();
+            if (!AppSettings.HasSeenTrayNotice)
+            {
+                _trayIcon?.ShowNotification("Net-Vanguard is still running", "It keeps monitoring from the system tray. Right-click its icon to quit.", isWarning: false);
+                AppSettings.HasSeenTrayNotice = true;
+            }
+        }
+
+        private void ShowMainWindow()
+        {
+            var appWindow = MainWindow!.AppWindow;
+            appWindow.Show();
+            MainWindow.Activate();
+            if (appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
+            SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(MainWindow));
+        }
+
+        public void OpenLogsFolder()
+        {
+            try
+            {
+                SecureDirectory.EnsureExists(LogDirectory.DefaultPath);
+                using var explorer = Process.Start(new ProcessStartInfo { FileName = LogDirectory.DefaultPath, UseShellExecute = true });
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError(ex, "Could not open the logs folder.");
+            }
+        }
+
+        /// <summary>Stops the background service, then closes the app.</summary>
+        private async Task QuitAsync()
+        {
+            if (_isQuitting) return;
+            _isQuitting = true;
+
+            MainWindow!.AppWindow.Hide();
+            await BackgroundService.StopAsync();
+            _logger.LogInformation("The app is closing.");
+
+            _trayIcon?.Dispose();
+            _loggerFactory.Dispose();
+            Exit();
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr window);
 
         /// <summary>
         /// Invoked when Navigation to a certain page fails
@@ -122,32 +272,6 @@ namespace NetVanguard.App
             catch (Exception) { }
 
             Application.Current.Exit();
-        }
-
-        private static void EnsureDaemonRunning()
-        {
-            const string daemonName = "NetVanguard.Daemon";
-            if (Process.GetProcessesByName(daemonName).Length > 0) return;
-
-            // Search paths for development and production
-            string[] searchPaths = {
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "NetVanguard.Daemon.exe"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "NetVanguard.Daemon", "bin", "Debug", "net8.0", "NetVanguard.Daemon.exe"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "NetVanguard.Daemon", "bin", "Release", "net8.0", "NetVanguard.Daemon.exe")
-            };
-
-            foreach (var path in searchPaths)
-            {
-                if (File.Exists(path))
-                {
-                    try
-                    {
-                        Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true, Verb = "runas" });
-                        return;
-                    }
-                    catch { }
-                }
-            }
         }
     }
 }

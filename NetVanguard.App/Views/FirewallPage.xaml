@@ -60,7 +60,8 @@
         <ContentDialog x:Name="NewRuleDialog" Title="Add Firewall Rule" PrimaryButtonText="Add" SecondaryButtonText="Cancel" DefaultButton="Primary" IsPrimaryButtonEnabled="False" PrimaryButtonClick="NewRuleDialog_PrimaryButtonClick">
             <StackPanel Spacing="10" Width="400">
                 <TextBox x:Name="RuleNameInput" Header="Rule Name" TextChanged="RuleInput_TextChanged"/>
-                <TextBox x:Name="AppPathInput" Header="Application Path (optional)" PlaceholderText="C:\Path\To\App.exe"/>
+                <TextBox x:Name="AppPathInput" Header="Application path" PlaceholderText="C:\Path\To\App.exe" TextChanged="RuleInput_TextChanged"/>
+                <CheckBox x:Name="AllAppsInput" Content="Apply to all apps" Checked="AllAppsInput_Changed" Unchecked="AllAppsInput_Changed"/>
                 <ComboBox x:Name="ActionInput" Header="Action" SelectedIndex="0" HorizontalAlignment="Stretch">
                     <ComboBoxItem Content="Block"/>
                     <ComboBoxItem Content="Allow"/>
@@ -69,6 +70,7 @@
                     <ComboBoxItem Content="Inbound"/>
                     <ComboBoxItem Content="Outbound"/>
                 </ComboBox>
+                <TextBlock x:Name="RuleProblemText" AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource SystemFillColorCautionBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </ContentDialog>
 

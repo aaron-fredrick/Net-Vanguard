@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using NetVanguard.App.Helpers;
 using NetVanguard.Core.Infrastructure;
 using NetVanguard.Core.Models;
 
@@ -19,6 +20,8 @@ namespace NetVanguard.App.ViewModels
         [NotifyPropertyChangedFor(nameof(DetailTotalBytesBlocked))]
         [NotifyPropertyChangedFor(nameof(DetailDataQuota))]
         [NotifyPropertyChangedFor(nameof(DetailThrottle))]
+        [NotifyPropertyChangedFor(nameof(DetailEnforcementProblem))]
+        [NotifyPropertyChangedFor(nameof(HasEnforcementProblem))]
         public partial TrafficLimitConfiguration? SelectedLimit { get; set; }
 
         public bool IsDetailPaneVisible => SelectedLimit != null;
@@ -26,9 +29,12 @@ namespace NetVanguard.App.ViewModels
 
         public string DetailTargetName => SelectedLimit?.TargetName ?? string.Empty;
         public string DetailTargetType => SelectedLimit?.TargetType.ToString() ?? string.Empty;
-        public string DetailTotalBytesBlocked => SelectedLimit != null ? NetworkApplication.FormatTraffic(SelectedLimit.TotalBytesBlocked) : "0 B";
-        public string DetailDataQuota => SelectedLimit?.DataQuotaBytes != null ? NetworkApplication.FormatTraffic(SelectedLimit.DataQuotaBytes.Value) : "No Quota";
-        public string DetailThrottle => SelectedLimit?.ThrottleLimitBps != null ? $"{NetworkApplication.FormatTraffic(SelectedLimit.ThrottleLimitBps.Value)}/s" : "Unrestricted";
+        public string DetailTotalBytesBlocked => SelectedLimit != null ? UnitFormat.Size(SelectedLimit.TotalBytesBlocked) : "0 B";
+        public string DetailDataQuota => SelectedLimit is { DataQuotaBytes: { } quota } limit ? UnitFormat.QuotaUsage(limit.QuotaUsedBytes, quota) : "No Quota";
+        public string DetailThrottle => SelectedLimit?.ThrottleLimitBps != null ? UnitFormat.Speed(SelectedLimit.ThrottleLimitBps.Value) : "Unrestricted";
+
+        public string DetailEnforcementProblem => SelectedLimit?.EnforcementProblem ?? string.Empty;
+        public bool HasEnforcementProblem => SelectedLimit?.EnforcementProblem != null;
 
         public ObservableCollection<TrafficLimitConfiguration> ActiveLimits { get; } = new();
 

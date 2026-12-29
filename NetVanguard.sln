@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NetVanguard.Core", "NetVang
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NetVanguard.Daemon", "NetVanguard.Daemon\NetVanguard.Daemon.csproj", "{3D050929-2CE0-4771-A509-9A0334C89D09}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NetVanguard.Tests", "NetVanguard.Tests\NetVanguard.Tests.csproj", "{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{3D050929-2CE0-4771-A509-9A0334C89D09}.Release|x64.Build.0 = Release|Any CPU
 		{3D050929-2CE0-4771-A509-9A0334C89D09}.Release|x86.ActiveCfg = Release|Any CPU
 		{3D050929-2CE0-4771-A509-9A0334C89D09}.Release|x86.Build.0 = Release|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Debug|x64.Build.0 = Debug|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Debug|x86.Build.0 = Debug|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Release|x64.ActiveCfg = Release|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Release|x64.Build.0 = Release|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Release|x86.ActiveCfg = Release|Any CPU
+		{50DF4D5F-B81E-4EC1-A87F-36C49D8A457C}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

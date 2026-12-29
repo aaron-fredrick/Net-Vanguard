@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.NetworkInformation;
+using Microsoft.Extensions.Logging;
 using NetVanguard.Core.Models;
 
 namespace NetVanguard.Core.Services
@@ -16,6 +17,12 @@ namespace NetVanguard.Core.Services
         private readonly Dictionary<IPAddress, string> _ipToAdapterMap = new();
         private readonly ConcurrentDictionary<string, TrafficLimitConfiguration> _activeLimits = new();
         private readonly IStatisticsService _statsService;
+        private readonly ILogger<TrafficAggregationService> _logger;
+        private readonly TimeProvider _timeProvider;
+        private long _lastDrainTimestamp;
+        private readonly ILimitStore _limitStore;
+        private readonly object _limitsLock = new();
+        private readonly HashSet<TrafficLimitConfiguration> _limitsToSave = new();
         
         private string GetLimitKey(LimitTargetType type, string targetName) => $"{type}:{targetName.ToLowerInvariant()}";
         
@@ -23,11 +30,16 @@ namespace NetVanguard.Core.Services
 
         public event EventHandler<TrafficUpdateMessage> OnTrafficUpdated = delegate { };
 
-        public TrafficAggregationService(IEtwMonitorService etwMonitor, IProcessMapperService processMapper, IStatisticsService statsService)
+        public TrafficAggregationService(IEtwMonitorService etwMonitor, IProcessMapperService processMapper, IStatisticsService statsService, ILimitStore limitStore, ILogger<TrafficAggregationService> logger, TimeProvider timeProvider)
         {
             _etwMonitor = etwMonitor;
             _processMapper = processMapper;
             _statsService = statsService;
+            _logger = logger;
+            _timeProvider = timeProvider;
+            _limitStore = limitStore;
+            foreach (var limit in limitStore.Load()) _activeLimits[GetLimitKey(limit.TargetType, limit.TargetName)] = limit;
+            _lastDrainTimestamp = timeProvider.GetTimestamp();
             _etwMonitor.OnTrafficCaptured += OnTrafficCaptured;
             RefreshAdapterMap();
         }
@@ -42,10 +54,31 @@ namespace NetVanguard.Core.Services
                 var props = ni.GetIPProperties();
                 foreach (var addr in props.UnicastAddresses)
                 {
-                    _ipToAdapterMap[addr.Address] = ni.Name;
+                    _ipToAdapterMap[Normalize(addr.Address)] = ni.Name;
                 }
             }
         }
+
+        /// <summary>
+        /// Finds this PC's side by its address, because Windows does not document which side a receive event lists first.
+        /// </summary>
+        private (IPAddress? Local, IPAddress? Remote) GetEndpoints(NetworkTrafficEventArgs traffic)
+        {
+            var source = Parse(traffic.SourceIp);
+            var destination = Parse(traffic.DestinationIp);
+
+            bool sourceIsLocal = source != null && _ipToAdapterMap.ContainsKey(source);
+            bool destinationIsLocal = destination != null && _ipToAdapterMap.ContainsKey(destination);
+            if (sourceIsLocal == destinationIsLocal) sourceIsLocal = !traffic.IsReceive;
+
+            return sourceIsLocal ? (source, destination) : (destination, source);
+        }
+
+        private static IPAddress? Parse(string? address) => IPAddress.TryParse(address, out var parsed) ? Normalize(parsed) : null;
+
+        // Drops the "%12" that Windows adds to some local IPv6 addresses, which captured traffic does not have.
+        private static IPAddress Normalize(IPAddress address) =>
+            address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : new IPAddress(address.GetAddressBytes());
 
         public void StartAggregating()
         {
@@ -62,19 +95,23 @@ namespace NetVanguard.Core.Services
 
         public void SetLimit(TrafficLimitConfiguration config)
         {
-            var key = GetLimitKey(config.TargetType, config.TargetName);
-            _activeLimits[key] = config;
-
-            if (config.TargetType == LimitTargetType.Process)
+            lock (_limitsLock)
             {
-                foreach (var application in _trackedApplications.Values)
+                var limit = new TrafficLimitConfiguration
                 {
-                    if (string.Equals(application.ProcessName, config.TargetName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        application.DataQuotaBytes = config.DataQuotaBytes;
-                        application.ThrottleLimitBps = config.ThrottleLimitBps;
-                    }
-                }
+                    TargetType = config.TargetType,
+                    TargetName = NormalizeTargetName(config.TargetType, config.TargetName),
+                    DataQuotaBytes = config.DataQuotaBytes,
+                    ThrottleLimitBps = config.ThrottleLimitBps
+                };
+                var key = GetLimitKey(limit.TargetType, limit.TargetName);
+
+                // Changing a quota keeps what was already used. A new quota starts from zero.
+                if (limit.DataQuotaBytes != null && _activeLimits.TryGetValue(key, out var existing)) limit.QuotaUsedBytes = existing.QuotaUsedBytes;
+
+                _limitStore.Save(limit); // First, so a limit that cannot be saved is reported instead of vanishing later.
+                _activeLimits[key] = limit;
+                ApplyLimitsToApplications();
             }
         }
 
@@ -82,18 +119,75 @@ namespace NetVanguard.Core.Services
 
         public void DeleteLimit(LimitTargetType type, string targetName)
         {
-            _activeLimits.TryRemove(GetLimitKey(type, targetName), out _);
-            if (type == LimitTargetType.Process)
+            lock (_limitsLock)
             {
-                foreach (var application in _trackedApplications.Values)
-                {
-                    if (string.Equals(application.ProcessName, targetName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        application.DataQuotaBytes = null;
-                        application.ThrottleLimitBps = null;
-                    }
-                }
+                targetName = NormalizeTargetName(type, targetName);
+                _limitStore.Delete(type, targetName);
+                _activeLimits.TryRemove(GetLimitKey(type, targetName), out _);
+                ApplyLimitsToApplications();
             }
+        }
+
+        public void RestartExceededQuota(string processName)
+        {
+            lock (_limitsLock)
+            {
+                if (FindProcessLimit(processName) is not { IsQuotaExceeded: true } limit) return;
+                limit.QuotaUsedBytes = 0;
+                _limitStore.Save(limit);
+                ApplyLimitsToApplications();
+            }
+        }
+
+        private void AddQuotaUsage(Dictionary<string, (long Sent, long Received)> usage)
+        {
+            lock (_limitsLock)
+            {
+                foreach (var (processName, bytes) in usage)
+                {
+                    if (FindProcessLimit(processName) is not { DataQuotaBytes: not null } limit) continue;
+                    limit.QuotaUsedBytes += bytes.Sent + bytes.Received;
+                    _limitsToSave.Add(limit);
+                }
+                ApplyLimitsToApplications();
+            }
+        }
+
+        private void SaveQuotaUsage()
+        {
+            lock (_limitsLock)
+            {
+                // A limit replaced or deleted since then must not be written back.
+                foreach (var limit in _limitsToSave.Where(limit => _activeLimits.Values.Contains(limit))) _limitStore.Save(limit);
+                _limitsToSave.Clear();
+            }
+        }
+
+        private void ApplyLimitsToApplications()
+        {
+            foreach (var application in _trackedApplications.Values)
+            {
+                var limit = FindProcessLimit(application.ProcessName);
+                application.DataQuotaBytes = limit?.DataQuotaBytes;
+                application.QuotaUsedBytes = limit?.QuotaUsedBytes ?? 0;
+                application.ThrottleLimitBps = limit?.ThrottleLimitBps;
+            }
+        }
+
+        private TrafficLimitConfiguration? FindProcessLimit(string processName) =>
+            _activeLimits.GetValueOrDefault(GetLimitKey(LimitTargetType.Process, processName));
+
+        // Windows reports process names without the extension, but people type it.
+        private static string NormalizeTargetName(LimitTargetType type, string name)
+        {
+            name = name.Trim();
+            return type == LimitTargetType.Process && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
+        }
+
+        public void ReportEnforcementProblem(LimitTargetType type, string targetName, string problem)
+        {
+            if (_activeLimits.TryGetValue(GetLimitKey(type, targetName), out var limit))
+                limit.EnforcementProblem = problem;
         }
 
         private void OnTrafficCaptured(object? sender, NetworkTrafficEventArgs e)
@@ -104,6 +198,7 @@ namespace NetVanguard.Core.Services
         private async Task RunAggregationLoop(CancellationToken token)
         {
             int refreshCounter = 0;
+            bool isFailing = false;
             while (!token.IsCancellationRequested)
             {
                 try
@@ -118,10 +213,19 @@ namespace NetVanguard.Core.Services
                     }
 
                     DrainBufferAndPublish();
+
+                    if (isFailing) _logger.LogInformation("Traffic updates have recovered.");
+                    isFailing = false;
                 }
                 catch (TaskCanceledException)
                 {
                     break;
+                }
+                catch (Exception ex)
+                {
+                    // One failed update must not end monitoring. Updates run every second, so log only the first failure.
+                    if (!isFailing) _logger.LogError(ex, "A traffic update failed. Trying again every second.");
+                    isFailing = true;
                 }
             }
         }
@@ -129,8 +233,14 @@ namespace NetVanguard.Core.Services
         private void DrainBufferAndPublish()
         {
             bool hasUpdates = false;
+            long totalSent = 0, totalReceived = 0;
 
-            var appDeltas = new Dictionary<string, (long Sent, long Recv)>();
+            long now = _timeProvider.GetTimestamp();
+            double elapsedSeconds = _timeProvider.GetElapsedTime(_lastDrainTimestamp, now).TotalSeconds;
+            _lastDrainTimestamp = now;
+
+            var intervalBytes = new Dictionary<TrafficCounters, (long Sent, long Received)>();
+            var appDeltas = new Dictionary<string, (long Sent, long Received)>();
             var domainDeltas = new Dictionary<string, (long Sent, long Recv)>();
 
             while (_trafficBuffer.TryDequeue(out var trafficEvent))
@@ -140,42 +250,46 @@ namespace NetVanguard.Core.Services
                 // 1. Process Aggregation
                 var app = _trackedApplications.GetOrAdd(
                     trafficEvent.ProcessId,
-                    pid => 
-                    {
-                        var newApp = _processMapper.GetOrResolveApplication(pid);
-                        if (_activeLimits.TryGetValue(GetLimitKey(LimitTargetType.Process, newApp.ProcessName), out var limit))
-                        {
-                            newApp.DataQuotaBytes = limit.DataQuotaBytes;
-                            newApp.ThrottleLimitBps = limit.ThrottleLimitBps;
-                        }
-                        return newApp;
-                    });
+                    _processMapper.GetOrResolveApplication);
 
                 long size = trafficEvent.Size;
-                if (trafficEvent.IsReceive) app.BytesReceived += size;
-                else app.BytesSent += size;
+
+                void Count(TrafficCounters counters)
+                {
+                    var (sent, received) = intervalBytes.GetValueOrDefault(counters);
+                    if (trafficEvent.IsReceive)
+                    {
+                        counters.BytesReceived += size;
+                        received += size;
+                    }
+                    else
+                    {
+                        counters.BytesSent += size;
+                        sent += size;
+                    }
+                    intervalBytes[counters] = (sent, received);
+                }
+
+                Count(app);
+                app.LastSeen = DateTime.Now;
+                if (trafficEvent.IsReceive) totalReceived += size;
+                else totalSent += size;
 
                 // Track 1s delta for BPS/Peak detection
                 if (!appDeltas.ContainsKey(app.ProcessName)) appDeltas[app.ProcessName] = (0, 0);
                 var ad = appDeltas[app.ProcessName];
-                appDeltas[app.ProcessName] = trafficEvent.IsReceive ? (ad.Sent, ad.Recv + size) : (ad.Sent + size, ad.Recv);
+                appDeltas[app.ProcessName] = trafficEvent.IsReceive ? (ad.Sent, ad.Received + size) : (ad.Sent + size, ad.Received);
 
                 // 2. Adapter Aggregation
-                string? adapterName = null;
-                if (IPAddress.TryParse(trafficEvent.IsReceive ? trafficEvent.DestinationIp : trafficEvent.SourceIp, out var localIp))
-                {
-                    _ipToAdapterMap.TryGetValue(localIp, out adapterName);
-                }
-
-                if (adapterName != null)
+                var (localAddress, remoteAddress) = GetEndpoints(trafficEvent);
+                if (localAddress != null && _ipToAdapterMap.TryGetValue(localAddress, out var adapterName))
                 {
                     var adapter = _trackedAdapters.GetOrAdd(adapterName, name => new AdapterTraffic { Name = name });
-                    if (trafficEvent.IsReceive) adapter.BytesReceived += size;
-                    else adapter.BytesSent += size;
+                    Count(adapter);
                 }
 
                 // 3. Domain/Remote IP Aggregation
-                string remoteIp = trafficEvent.IsReceive ? trafficEvent.SourceIp : trafficEvent.DestinationIp;
+                string? remoteIp = remoteAddress?.ToString();
                 if (!string.IsNullOrEmpty(remoteIp))
                 {
                     var domain = _trackedDomains.GetOrAdd(remoteIp, ip => {
@@ -195,8 +309,7 @@ namespace NetVanguard.Core.Services
                         return d;
                     });
                     
-                    if (trafficEvent.IsReceive) domain.BytesReceived += size;
-                    else domain.BytesSent += size;
+                    Count(domain);
 
                     if (!domainDeltas.ContainsKey(domain.RemoteIp)) domainDeltas[domain.RemoteIp] = (0, 0);
                     var dd = domainDeltas[domain.RemoteIp];
@@ -209,11 +322,13 @@ namespace NetVanguard.Core.Services
                 }
             }
 
+            AddQuotaUsage(appDeltas);
+
             if (hasUpdates)
             {
                 // Push deltas to persistence for totals and peak tracking
                 foreach (var kvp in appDeltas)
-                    _statsService.UpdateProcessStats(kvp.Key, kvp.Value.Sent, kvp.Value.Recv, kvp.Value.Sent, kvp.Value.Recv, 0); // TODO: Add blocked telemetry
+                    _statsService.UpdateProcessStats(kvp.Key, kvp.Value.Sent, kvp.Value.Received, kvp.Value.Sent, kvp.Value.Received, 0); // TODO: Add blocked telemetry
                 
                 foreach (var kvp in domainDeltas)
                     _statsService.UpdateDomainStats(kvp.Key, kvp.Value.Sent, kvp.Value.Recv, kvp.Value.Sent, kvp.Value.Recv, 0);
@@ -238,19 +353,31 @@ namespace NetVanguard.Core.Services
                     domain.LifetimeMaxBytesReceived = mr;
                     domain.LifetimeTotalBytesBlocked = tb;
                 }
-
-                var message = new TrafficUpdateMessage
-                {
-                    Applications = _trackedApplications.Values.ToList(),
-                    Adapters = _trackedAdapters.Values.ToList(),
-                    Domains = _trackedDomains.Values.ToList()
-                };
-                OnTrafficUpdated.Invoke(this, message);
-                
-                // Periodic DB Save
-                _statsService.Save();
             }
+
+            foreach (var counters in _trackedApplications.Values.Concat<TrafficCounters>(_trackedAdapters.Values).Concat(_trackedDomains.Values))
+            {
+                var (sent, received) = intervalBytes.GetValueOrDefault(counters);
+                counters.UploadBytesPerSecond = GetSpeed(sent, elapsedSeconds);
+                counters.DownloadBytesPerSecond = GetSpeed(received, elapsedSeconds);
+            }
+
+            // Published even without traffic, so the app shows the speed dropping to zero.
+            OnTrafficUpdated.Invoke(this, new TrafficUpdateMessage
+            {
+                Applications = _trackedApplications.Values.ToList(),
+                Adapters = _trackedAdapters.Values.ToList(),
+                Domains = _trackedDomains.Values.ToList(),
+                DownloadBytesPerSecond = GetSpeed(totalReceived, elapsedSeconds),
+                UploadBytesPerSecond = GetSpeed(totalSent, elapsedSeconds)
+            });
+
+            SaveQuotaUsage();
+            if (hasUpdates) _statsService.Save();
         }
+
+        private static long GetSpeed(long bytes, double elapsedSeconds) =>
+            elapsedSeconds > 0 ? (long)(bytes / elapsedSeconds) : 0;
 
         public void Dispose()
         {

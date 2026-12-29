@@ -11,9 +11,8 @@ namespace NetVanguard.Core.Services
         private readonly ConcurrentDictionary<string, (long TotalSent, long TotalReceived, long MaxSent, long MaxReceived, long TotalBlocked)> _processCache = new();
         private readonly ConcurrentDictionary<string, (long TotalSent, long TotalReceived, long MaxSent, long MaxReceived, long TotalBlocked)> _domainCache = new();
 
-        public SqliteStatisticsService(string? dbPath = null)
+        public SqliteStatisticsService(string dbPath)
         {
-            dbPath ??= Path.Combine(AppContext.BaseDirectory, "netvanguard_stats.db");
             _connectionString = $"Data Source={dbPath}";
             InitializeDatabase();
             LoadCache();

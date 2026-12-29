@@ -1,38 +1,58 @@
 # Contributing to Net-Vanguard
 
-First off, thank you for considering contributing to Net-Vanguard! It's people like you that make Net-Vanguard a robust and powerful network traffic dashboard.
+Thank you for helping. This guide covers reporting problems, suggesting ideas and changing the code. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Code of Conduct
+## Report a bug or suggest an idea
 
-By participating in this project, you are expected to uphold our Code of Conduct. Please be respectful and professional in all interactions.
+1. Search the [existing issues](https://github.com/aaron-fredrick/Net-Vanguard/issues?q=is%3Aissue) first.
+2. [Open a new issue](https://github.com/aaron-fredrick/Net-Vanguard/issues/new/choose) and pick the form that fits.
 
-## How Can I Contribute?
+Report security problems [privately](SECURITY.md), never in an issue.
 
-### Reporting Bugs
-This section guides you through submitting a bug report for Net-Vanguard.
-- **Check existing issues**: Before creating a new issue, please check if it has already been reported.
-- **Use the Bug Report Template**: When creating a new issue, select the "Bug report" template and fill out all the requested information, including steps to reproduce, expected behavior, and environment details.
+## Set up
 
-### Suggesting Enhancements
-This section guides you through submitting an enhancement suggestion, including completely new features and minor improvements.
-- **Use the Feature Request Template**: Select the "Feature request" template and clearly describe the problem you are trying to solve and your proposed solution.
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows. Visual Studio is optional.
 
-### Pull Requests
-We welcome pull requests! To ensure a smooth review process, please follow these guidelines:
-1. **Fork the repository** and create your branch from `main`.
-2. **Follow the Architecture**: Net-Vanguard uses a specific MVVM architecture and `CommunityToolkit.Mvvm`. Ensure your code aligns with these patterns.
-3. **Follow the Global Rules**:
-   - Write clean, DRY, and well-structured code.
-   - Use meaningful, pronounceable names.
-   - Keep functions small and focused on a single responsibility.
-4. **Testing**: Add or update unit tests for your changes. Run the test suite before submitting your PR.
-5. **Documentation**: Update any relevant documentation (e.g., in `.md` files) if your changes affect how the application is used or configured.
-6. **Commit Messages**: Use clear and descriptive commit messages that follow conventional commit formats (e.g., `feat: Add new multi-view layout`).
+```powershell
+dotnet build NetVanguard.sln -p:Platform=x64
+dotnet test NetVanguard.Tests
+```
 
-## Development Setup
-1. Ensure you have the .NET 8 SDK and the Windows App SDK workloads installed in Visual Studio.
-2. Clone the repository and open `NetVanguard.sln`.
-3. Set `NetVanguard.App` as the startup project.
-4. Build and run. Note that the application requires Administrator privileges to start the ETW monitoring daemon.
+To try your change:
 
-Thank you for contributing!
+```powershell
+dotnet build NetVanguard.Daemon
+dotnet run --project NetVanguard.App
+```
+
+The tests do not need administrator rights. The app does, because it reads traffic and changes Windows Firewall.
+
+To build the same zip file as a release:
+
+```powershell
+./scripts/Publish.ps1 -Architecture x64 -Version 0.1.0-local
+```
+
+## Make a change
+
+1. For anything larger than a small fix, open an issue first so we can agree on the approach.
+2. Fork the repository and create a branch from `main`.
+3. Keep the pull request to one topic, and leave unrelated code alone.
+4. Add a test that fails without your change. If that is not possible, explain why in the pull request.
+5. Update the documentation when behaviour changes.
+6. Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages, such as `fix: keep quotas after a restart`.
+
+### Code expectations
+
+- **Never hide a failure.** Do not report success before something has actually happened.
+- **Treat pipe messages, file contents and process names as untrusted input.** The service runs as administrator.
+- **Choose names that explain themselves,** including units, such as `quotaBytes`.
+- **Remove unused and commented-out code.**
+- **Follow the existing structure:** view models with `CommunityToolkit.Mvvm` in the app, privileged work only in the daemon.
+- **Check interface changes** in light and dark mode and with the keyboard.
+
+## Review
+
+Every pull request must pass the build, the tests and the CodeQL security scan. Say what you tested yourself, especially anything that needs administrator rights, because the automated checks cannot cover that.
+
+By contributing, you agree that your contribution is licensed under the project's [license](LICENSE).
