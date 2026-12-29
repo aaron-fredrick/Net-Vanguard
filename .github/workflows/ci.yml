@@ -39,7 +39,10 @@ jobs:
       - name: Test
         run: dotnet test NetVanguard.Tests --no-build -c Release --logger trx --results-directory TestResults
 
-      - name: Check that the service starts and records traffic
+      - name: Turn on Windows Firewall
+        run: Set-NetFirewallProfile -All -Enabled True
+
+      - name: Check that the service starts, records traffic and blocks apps
         run: ./scripts/Test-ServiceStart.ps1 -Path NetVanguard.Daemon/bin/Release/net8.0/NetVanguard.Daemon.exe
 
       - name: Keep the test results
