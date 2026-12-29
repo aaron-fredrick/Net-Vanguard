@@ -1,11 +1,15 @@
 using Microsoft.UI.Xaml;
 using System.Text.Json;
+using NetVanguard.Core.Models;
 
 namespace NetVanguard.App.Services;
 
 public class AppSettings
 {
     public ElementTheme Theme { get; set; } = ElementTheme.Default;
+    public DataUnits Units { get; set; } = DataUnits.Decimal;
+    public bool KeepRunningInTray { get; set; } = true;
+    public bool HasSeenTrayNotice { get; set; }
 }
 
 public class SettingsService
@@ -29,7 +33,42 @@ public class SettingsService
         }
     }
 
+    public DataUnits Units
+    {
+        get => _currentSettings.Units;
+        set
+        {
+            if (_currentSettings.Units == value) return;
+            _currentSettings.Units = value;
+            SaveSettings();
+            UnitsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool KeepRunningInTray
+    {
+        get => _currentSettings.KeepRunningInTray;
+        set
+        {
+            if (_currentSettings.KeepRunningInTray == value) return;
+            _currentSettings.KeepRunningInTray = value;
+            SaveSettings();
+        }
+    }
+
+    public bool HasSeenTrayNotice
+    {
+        get => _currentSettings.HasSeenTrayNotice;
+        set
+        {
+            if (_currentSettings.HasSeenTrayNotice == value) return;
+            _currentSettings.HasSeenTrayNotice = value;
+            SaveSettings();
+        }
+    }
+
     public event EventHandler<ElementTheme>? ThemeChanged;
+    public event EventHandler? UnitsChanged;
 
     public SettingsService()
     {

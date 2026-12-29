@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NetVanguard.Core\NetVanguard.Core.csproj" />
+    <ProjectReference Include="..\NetVanguard.Daemon\NetVanguard.Daemon.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,5 +1,6 @@
 using Microsoft.Diagnostics.Tracing.Parsers;
 using Microsoft.Diagnostics.Tracing.Session;
+using Microsoft.Extensions.Logging;
 using NetVanguard.Core.Models;
 
 namespace NetVanguard.Core.Services
@@ -7,13 +8,30 @@ namespace NetVanguard.Core.Services
     public class EtwMonitorService : IEtwMonitorService
     {
         private const string EtwSessionName = "NetVanguard_NetworkMonitorSession";
+        private readonly ILogger<EtwMonitorService> _logger;
         private TraceEventSession? _session;
+
+        public EtwMonitorService(ILogger<EtwMonitorService> logger)
+        {
+            _logger = logger;
+        }
 
         public event EventHandler<NetworkTrafficEventArgs> OnTrafficCaptured = delegate { };
 
         public void StartMonitoring()
         {
-            Task.Run(runEtwSession);
+            Task.Run(() =>
+            {
+                try
+                {
+                    runEtwSession();
+                    _logger.LogInformation("Network capture ended.");
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogCritical(ex, "Network capture stopped, so no traffic is being recorded.");
+                }
+            });
         }
 
         public void StopMonitoring()
@@ -36,16 +54,21 @@ namespace NetVanguard.Core.Services
             {
                 _session.EnableKernelProvider(KernelTraceEventParser.Keywords.NetworkTCPIP);
 
-                _session.Source.Kernel.TcpIpRecv += data => raiseTrafficEvent("TCP", isReceive: true, data.ProcessID, data.size, data.saddr.ToString(), data.daddr.ToString(), data.sport, data.dport);
-                _session.Source.Kernel.TcpIpSend += data => raiseTrafficEvent("TCP", isReceive: false, data.ProcessID, data.size, data.saddr.ToString(), data.daddr.ToString(), data.sport, data.dport);
-                _session.Source.Kernel.UdpIpRecv += data => raiseTrafficEvent("UDP", isReceive: true, data.ProcessID, data.size, data.saddr.ToString(), data.daddr.ToString(), data.sport, data.dport);
-                _session.Source.Kernel.UdpIpSend += data => raiseTrafficEvent("UDP", isReceive: false, data.ProcessID, data.size, data.saddr.ToString(), data.daddr.ToString(), data.sport, data.dport);
+                var kernel = _session.Source.Kernel;
+                kernel.TcpIpRecv += data => raiseTrafficEvent("TCP", isReceive: true, data.ProcessID, data.size, data.saddr, data.daddr, data.sport, data.dport);
+                kernel.TcpIpSend += data => raiseTrafficEvent("TCP", isReceive: false, data.ProcessID, data.size, data.saddr, data.daddr, data.sport, data.dport);
+                kernel.UdpIpRecv += data => raiseTrafficEvent("UDP", isReceive: true, data.ProcessID, data.size, data.saddr, data.daddr, data.sport, data.dport);
+                kernel.UdpIpSend += data => raiseTrafficEvent("UDP", isReceive: false, data.ProcessID, data.size, data.saddr, data.daddr, data.sport, data.dport);
+                kernel.TcpIpRecvIPV6 += data => raiseTrafficEvent("TCP", isReceive: true, data.ProcessID, data.size, data.saddr, data.daddr, data.sport, data.dport);
+                kernel.TcpIpSendIPV6 += data => raiseTrafficEvent("TCP", isReceive: false, data.ProcessID, data.size, data.saddr, data.daddr, data.sport, data.dport);
+                kernel.UdpIpRecvIPV6 += data => raiseTrafficEvent("UDP", isReceive: true, data.ProcessID, data.size, data.saddr, data.daddr, data.sport, data.dport);
+                kernel.UdpIpSendIPV6 += data => raiseTrafficEvent("UDP", isReceive: false, data.ProcessID, data.size, data.saddr, data.daddr, data.sport, data.dport);
 
                 _session.Source.Process();
             }
         }
 
-        private void raiseTrafficEvent(string protocol, bool isReceive, int processId, int size, string srcIp, string destIp, int srcPort, int destPort)
+        private void raiseTrafficEvent(string protocol, bool isReceive, int processId, int size, System.Net.IPAddress source, System.Net.IPAddress destination, int srcPort, int destPort)
         {
             OnTrafficCaptured.Invoke(this, new NetworkTrafficEventArgs
             {
@@ -53,8 +76,8 @@ namespace NetVanguard.Core.Services
                 IsReceive = isReceive,
                 ProcessId = processId,
                 Size = size,
-                SourceIp = srcIp,
-                DestinationIp = destIp,
+                SourceIp = source.ToString(),
+                DestinationIp = destination.ToString(),
                 SourcePort = srcPort,
                 DestinationPort = destPort
             });

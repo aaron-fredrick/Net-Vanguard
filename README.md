@@ -1,60 +1,108 @@
 <div align="center">
 
-# 🛡️ Net-Vanguard
+# Net-Vanguard
 
-[![.NET Test](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/dotnet-test.yml/badge.svg)](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/dotnet-test.yml)
+**See which Windows apps use your network, set data quotas, and block them in one click.**
+
+[![CI](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/codeql.yml/badge.svg)](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/codeql.yml)
-![Version](https://img.shields.io/badge/version-v0.1.00--dev-blue?style=flat-square)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
 
 </div>
 
-**Net-Vanguard** is an advanced, high-performance network tracking and Windows Firewall management utility built using modern C# 12 and .NET 8. It leverages the raw speed of Event Tracing for Windows (ETW) and a decoupled, privilege-separated pipeline to deliver a robust, real-time networking dashboard.
+> [!NOTE]
+> Net-Vanguard is in early development and has no stable release yet. Read the [known limitations](#known-limitations) before relying on it.
 
-## ✨ Key Features
-* **Real-time ETW Network Monitoring:** Analyzes network traffic natively at the kernel level without injecting drivers or resorting to external packet sniffers.
-* **Granular Process Tracking:** Sort network traffic (Upload, Download, Total Activity) per application natively in the UI.
-* **SQLite Persistent Analytics:** Automatically tracks and safely perists lifetime download, upload, and blocked traffic limits cross-session natively without memory leaks.
-* **Adapter & Domain Analytics:** View precisely which domains are communicating and how much data passes through individual Wi-Fi or Ethernet interfaces.
-* **Native Windows Firewall Integration:** A fully integrated Firewall Rules dashboard lets you view, toggle, delete, and implicitly generate Block/Allow rules seamlessly using secure COM Interop APIs (`HNetCfg.FwPolicy2`).
-* **WinUI 3 Fluent Dashboard:** A premium, fully-responsive dashboard engineered specifically for Windows 11 design idioms, featuring dark/light mode, custom integrated title bars, intelligent loading indicators, `NavigationView` collapses, and high-performance `LiveCharts2` metrics.
+## Features
 
-## 🏗️ Architecture Design
-Because deep system APIs (ETW tracking, Firewall rules) require strict Administrator privileges on Windows, Net-Vanguard securely segregates capabilities into two isolated processes communicating over a highly optimized Named Pipe (`NetVanguard_TrafficPipe` & `NetVanguard_CommandPipe`):
+- **Live traffic per app:** download and upload speed, totals, process ID and path, over IPv4 and IPv6.
+- **Other views:** traffic by network adapter and by remote address.
+- **One-click block:** cut an app off from the internet. The block follows the app when an update moves it to a new version folder.
+- **Data quotas:** block an app when it has used a set amount. Quotas and usage survive a restart.
+- **Firewall rules:** view, search, add, turn off and delete Windows Firewall rules.
+- **Runs in the tray:** closing the window keeps monitoring going. Starting with Windows is optional.
+- **Your choice of display:** light or dark theme, and MB or MiB.
 
-1. **NetVanguard.Daemon** (Elevated Backend): Runs as an Administrator background service. It hooks into kernel ETW network-send/receive providers to index traffic payloads, safely manipulates the Windows Defender Firewall COM object, and dispatches JSON updates.
-2. **NetVanguard.App** (Standard UI Front-end): Runs gracefully as a standard User process. It consumes the Daemon's telemetry, aggregates traffic per-process via `ObservableCollection` models, and renders the stunning WinUI 3 UX components.
+Net-Vanguard installs no driver. It reads traffic events from Windows itself (Event Tracing for Windows) and blocks through Windows Firewall.
 
-## 🚀 Getting Started
+## Getting started
 
-### Prerequisites
-- Windows 10 (19041) or Windows 11
-- [.NET 8.0 SDK](https://dotnet.microsoft.com/download)
-- Visual Studio 2022 (with Windows App SDK / WinUI 3 workloads)
+There are no downloads yet, so you need to build it from source.
 
-### Building & Running
-You must run both the UI application and the background Daemon to track real-time changes accurately.
+### Requirements
 
-1. **Launch the Daemon (Requires Administrator):**
-   Open a terminal **as Administrator** and execute:
-   ```bash
-   dotnet run --project NetVanguard.Daemon
-   ```
-2. **Launch the UI Dashboard:**
-   In a separate secure terminal (standard user privileges are fine), run:
-   ```bash
-   dotnet run --project NetVanguard.App
-   ```
+- Windows 10 version 2004 (build 19041) or later, or Windows 11. Only 64-bit Windows 11 has been tested so far.
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build
+- [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) to run
+- An administrator account
 
-## 🤝 Contributing
-Contributions are heavily encouraged! Please review our [Contributing Guidelines](CONTRIBUTING.md) to understand the submission process before creating Pull Requests. Check out our formatted [BUG REPORT](.github/ISSUE_TEMPLATE/bug_report.md) or [FEATURE REQUEST](.github/ISSUE_TEMPLATE/feature_request.md) templates if you find any issues!
+Visual Studio is optional.
 
-## 📜 License & Security
-This project is licensed under the **PolyForm Noncommercial 1.0.0** License to prevent strict commercialization. For deep vulnerability reporting instructions, please review our [Security Policy](SECURITY.md).
+### Build and run
 
----
+```powershell
+git clone https://github.com/aaron-fredrick/Net-Vanguard.git
+cd Net-Vanguard
+dotnet build NetVanguard.Daemon
+dotnet run --project NetVanguard.App
+```
 
-## 💖 Support the Project
-If you find Net-Vanguard useful, please consider supporting its development:
+Windows asks for administrator rights, which are needed to read traffic and change the firewall. The app starts and stops its background service for you.
 
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/X8X21W8ONN)
+To quit completely, right-click the tray icon and choose **Quit**.
 
+### Remove it
+
+1. Unblock the apps you blocked and delete your quotas. Blocks are Windows Firewall rules, so they stay in place after Net-Vanguard is gone.
+2. Turn off **Start with Windows** in Settings.
+3. Quit from the tray icon, then delete the program folder and `C:\ProgramData\NetVanguard`.
+
+## Privacy
+
+Everything stays on your PC. There is no account, telemetry or advertising.
+
+| What | Where | Kept for |
+|---|---|---|
+| App names, contacted addresses, traffic totals, limits | `C:\ProgramData\NetVanguard\data` | Until you delete it |
+| Logs, which can include app names and paths | `C:\ProgramData\NetVanguard\logs` | Up to 14 days |
+
+To show names instead of numbers, Net-Vanguard looks up the addresses your apps contact. Those lookups go to the DNS server your PC already uses.
+
+## Known limitations
+
+- **Speed limits are unreliable.** They use Windows QoS policies, which only slow uploads.
+- **Limits for adapters and remote addresses are not enforced.**
+- **The "Blocked" total always shows 0,** because blocked traffic is not measured yet.
+- **An updated app can connect for about a second** before its block is applied to the new version.
+- **Traffic is only counted, and quotas only work, while Net-Vanguard is running.** Blocks stay active either way.
+- **The whole app runs as administrator.** Separating the window from the privileged service is [planned](docs/FIX-PLAN.md).
+- **It still runs on .NET 8,** which Microsoft stopped supporting in November 2026. Moving to .NET 10 is planned before the first stable release.
+
+## How it works
+
+| Project | Purpose |
+|---|---|
+| `NetVanguard.App` | WinUI 3 window and tray icon |
+| `NetVanguard.Daemon` | Background service: captures traffic, enforces quotas, changes the firewall |
+| `NetVanguard.Core` | Shared models, traffic counting, storage and logging |
+| `NetVanguard.Tests` | Unit tests |
+
+The app and the service are separate processes that exchange JSON messages over two local named pipes: one for traffic updates, one for commands. Statistics and limits are stored in SQLite. Logs are JSON lines in the OpenTelemetry (OTLP) format.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Start with the [contributing guide](CONTRIBUTING.md). The [fix plan](docs/FIX-PLAN.md) lists what is needed before a stable release.
+
+Found a security problem? Please [report it privately](SECURITY.md) instead of opening an issue.
+
+## License
+
+Net-Vanguard is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, change and share it for any noncommercial purpose, including personal use. Commercial use needs separate permission from the author.
+
+Bundled components have their own licenses, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Required Notice: Copyright 2026 Aaron Fredrick (https://github.com/aaron-fredrick/Net-Vanguard)
+
+## Support
+
+If Net-Vanguard is useful to you, you can support it on [Ko-fi](https://ko-fi.com/X8X21W8ONN).

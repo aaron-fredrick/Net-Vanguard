@@ -3,11 +3,13 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:helpers="using:NetVanguard.App.Helpers"
+    xmlns:views="using:NetVanguard.App.Views"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="32"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -19,7 +21,13 @@
             </StackPanel>
         </Grid>
 
-        <NavigationView x:Name="NavView" Grid.Row="1" PaneDisplayMode="Left" IsPaneOpen="False" IsSettingsVisible="True" SelectionChanged="NavView_SelectionChanged" Loaded="NavView_Loaded" OpenPaneLength="180">
+        <InfoBar x:Name="ServiceStatusBar" Grid.Row="1" IsClosable="False">
+            <InfoBar.ActionButton>
+                <Button x:Name="RestartServiceButton" Content="Restart service" Click="RestartService_Click"/>
+            </InfoBar.ActionButton>
+        </InfoBar>
+
+        <NavigationView x:Name="NavView" Grid.Row="2" PaneDisplayMode="Left" IsPaneOpen="False" IsSettingsVisible="True" SelectionChanged="NavView_SelectionChanged" Loaded="NavView_Loaded" OpenPaneLength="180">
             <NavigationView.MenuItems>
                 <NavigationViewItem Tag="Dashboard" Content="Dashboard">
                     <NavigationViewItem.Icon>
@@ -37,7 +45,12 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
-            <Frame x:Name="ContentFrame" Padding="0"/>
+            <Grid>
+                <!-- Hidden rather than removed while another page is open. That keeps the chart history, keeps a single
+                     listener on the traffic pipe, and avoids the chart control staying blank after being re-added. -->
+                <views:DashboardPage x:Name="Dashboard"/>
+                <Frame x:Name="ContentFrame" Visibility="Collapsed"/>
+            </Grid>
         </NavigationView>
     </Grid>
 </Page>

@@ -1,5 +1,7 @@
 using Microsoft.UI.Xaml.Controls;
 using NetVanguard.App.ViewModels;
+using NetVanguard.Core.Models;
+using NetVanguard.Core.Services;
 
 namespace NetVanguard.App.Views
 {
@@ -18,30 +20,56 @@ namespace NetVanguard.App.Views
         {
             RuleNameInput.Text = string.Empty;
             AppPathInput.Text = string.Empty;
+            AllAppsInput.IsChecked = false;
             ActionInput.SelectedIndex = 0; // Block
             DirectionInput.SelectedIndex = 1; // Outbound
+            RefreshRuleProblem();
 
+            NewRuleDialog.RequestedTheme = ActualTheme; // Dialogs do not inherit the theme chosen in Settings.
             NewRuleDialog.XamlRoot = this.XamlRoot;
             await NewRuleDialog.ShowAsync();
         }
 
         private void RuleInput_TextChanged(object sender, TextChangedEventArgs e)
         {
-            NewRuleDialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(RuleNameInput.Text);
+            RefreshRuleProblem();
+        }
+
+        private void AllAppsInput_Changed(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            AppPathInput.IsEnabled = AllAppsInput.IsChecked != true;
+            RefreshRuleProblem();
+        }
+
+        private void RefreshRuleProblem()
+        {
+            var problem = FirewallRuleValidator.FindProblem(CreateRuleFromInputs());
+            NewRuleDialog.IsPrimaryButtonEnabled = problem is null;
+            RuleProblemText.Text = problem
+                ?? (AllAppsInput.IsChecked == true ? "This rule will affect every app on this PC." : string.Empty);
+        }
+
+        private FirewallRuleModel CreateRuleFromInputs()
+        {
+            bool appliesToAllApplications = AllAppsInput.IsChecked == true;
+
+            // Windows' "Copy as path" wraps the path in quotes.
+            var applicationPath = AppPathInput.Text.Trim().Trim('"');
+
+            return new FirewallRuleModel
+            {
+                Name = RuleNameInput.Text.Trim(),
+                ApplicationName = appliesToAllApplications || applicationPath.Length == 0 ? null : applicationPath,
+                AppliesToAllApplications = appliesToAllApplications,
+                Action = ActionInput.SelectedIndex == 0 ? FirewallAction.Block : FirewallAction.Allow,
+                Direction = DirectionInput.SelectedIndex == 0 ? FirewallDirection.Inbound : FirewallDirection.Outbound,
+                Enabled = true
+            };
         }
 
         private async void NewRuleDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
         {
-            var rule = new NetVanguard.Core.Models.FirewallRuleModel
-            {
-                Name = RuleNameInput.Text,
-                ApplicationName = string.IsNullOrWhiteSpace(AppPathInput.Text) ? null : AppPathInput.Text,
-                Action = ActionInput.SelectedIndex == 0 ? NetVanguard.Core.Models.FirewallAction.Block : NetVanguard.Core.Models.FirewallAction.Allow,
-                Direction = DirectionInput.SelectedIndex == 0 ? NetVanguard.Core.Models.FirewallDirection.Inbound : NetVanguard.Core.Models.FirewallDirection.Outbound,
-                Enabled = true
-            };
-
-            await ViewModel.AddRuleCommand.ExecuteAsync(rule);
+            await ViewModel.AddRuleCommand.ExecuteAsync(CreateRuleFromInputs());
         }
     }
 }

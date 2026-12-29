@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using System.Linq;
+using NetVanguard.App.Services;
 
 namespace NetVanguard.App.Views
 {
@@ -15,50 +15,47 @@ namespace NetVanguard.App.Views
             {
                 App.Current.MainWindow.SetTitleBar(AppTitleBar);
             }
+
+            App.Current.BackgroundService.StateChanged += (_, _) => ShowServiceStatus();
+            ShowServiceStatus();
         }
 
-        private void NavView_Loaded(object sender, RoutedEventArgs e)
+        private void ShowServiceStatus()
         {
-            if (NavView.MenuItems.Count > 0)
+            var service = App.Current.BackgroundService;
+            bool isStopped = service.State == BackgroundServiceState.Stopped;
+
+            ServiceStatusBar.IsOpen = service.State != BackgroundServiceState.Running;
+            ServiceStatusBar.Severity = isStopped ? InfoBarSeverity.Warning : InfoBarSeverity.Informational;
+            RestartServiceButton.IsEnabled = isStopped;
+            ServiceStatusBar.Title = service.State switch
             {
-                NavView.SelectedItem = NavView.MenuItems[0];
-                ContentFrame.Navigate(typeof(DashboardPage));
-            }
+                BackgroundServiceState.Starting => "Starting the background service",
+                BackgroundServiceState.Stopping => "Stopping the background service",
+                _ => "The background service isn't running"
+            };
+            ServiceStatusBar.Message = isStopped
+                ? service.StartProblem ?? "Traffic monitoring, limits and firewall changes are paused until you restart it."
+                : string.Empty;
         }
+
+        private async void RestartService_Click(object sender, RoutedEventArgs e) => await App.Current.BackgroundService.StartAsync();
+
+        private void NavView_Loaded(object sender, RoutedEventArgs e) => NavView.SelectedItem = NavView.MenuItems[0];
 
         private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
         {
-            if (args.IsSettingsSelected)
+            var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
+            var page = args.IsSettingsSelected ? typeof(SettingsPage) : tag switch
             {
-                if (ContentFrame.CurrentSourcePageType != typeof(SettingsPage))
-                {
-                    ContentFrame.Navigate(typeof(SettingsPage));
-                }
-            }
-            else if (args.SelectedItem is NavigationViewItem navItem)
-            {
-                switch (navItem.Tag?.ToString())
-                {
-                    case "Dashboard":
-                        if (ContentFrame.CurrentSourcePageType != typeof(DashboardPage))
-                        {
-                            ContentFrame.Navigate(typeof(DashboardPage));
-                        }
-                        break;
-                    case "Limits":
-                        if (ContentFrame.CurrentSourcePageType != typeof(LimitsPage))
-                        {
-                            ContentFrame.Navigate(typeof(LimitsPage));
-                        }
-                        break;
-                    case "Firewall":
-                        if (ContentFrame.CurrentSourcePageType != typeof(FirewallPage))
-                        {
-                            ContentFrame.Navigate(typeof(FirewallPage));
-                        }
-                        break;
-                }
-            }
+                "Limits" => typeof(LimitsPage),
+                "Firewall" => typeof(FirewallPage),
+                _ => null
+            };
+
+            if (page != null) ContentFrame.Navigate(page);
+            ContentFrame.Visibility = page != null ? Visibility.Visible : Visibility.Collapsed;
+            Dashboard.Visibility = page == null ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 }

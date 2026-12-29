@@ -10,7 +10,7 @@ namespace NetVanguard.Core.Models
     public enum ShowcaseType
     {
         Process,
-        Detailed, // Excludes services, DLLs, etc.
+        Apps, // Excludes services, DLLs, etc.
         Adapter,
         Domain
     }
@@ -40,7 +40,7 @@ namespace NetVanguard.Core.Models
             QuotaLimitBytes.HasValue && (TotalBytesSent + TotalBytesReceived) >= QuotaLimitBytes.Value;
     }
 
-    public partial class NetworkApplication : ObservableObject
+    public partial class NetworkApplication : TrafficCounters
     {
         public int ProcessId { get; set; }
         
@@ -67,32 +67,6 @@ namespace NetVanguard.Core.Models
             set => SetProperty(ref _isWindowsService, value);
         }
         
-        private long _bytesSent;
-        public long BytesSent
-        {
-            get => _bytesSent;
-            set
-            {
-                if (SetProperty(ref _bytesSent, value))
-                {
-                    OnPropertyChanged(nameof(DisplayBytesSent));
-                }
-            }
-        }
-
-        private long _bytesReceived;
-        public long BytesReceived
-        {
-            get => _bytesReceived;
-            set
-            {
-                if (SetProperty(ref _bytesReceived, value))
-                {
-                    OnPropertyChanged(nameof(DisplayBytesReceived));
-                }
-            }
-        }
-
         private DateTime _lastSeen = DateTime.Now;
         public DateTime LastSeen
         {
@@ -105,6 +79,14 @@ namespace NetVanguard.Core.Models
         {
             get => _dataQuotaBytes;
             set => SetProperty(ref _dataQuotaBytes, value);
+        }
+
+        private long _quotaUsedBytes;
+        /// <summary>Counted across every process of the app since the quota was set. Zero without a quota.</summary>
+        public long QuotaUsedBytes
+        {
+            get => _quotaUsedBytes;
+            set => SetProperty(ref _quotaUsedBytes, value);
         }
 
         private long? _throttleLimitBps;
@@ -157,19 +139,9 @@ namespace NetVanguard.Core.Models
             get => _lifetimeTotalBytesBlocked;
             set => SetProperty(ref _lifetimeTotalBytesBlocked, value);
         }
-
-        public string DisplayBytesReceived => FormatTraffic(BytesReceived);
-        public string DisplayBytesSent => FormatTraffic(BytesSent);
-
-        public static string FormatTraffic(long bytes)
-        {
-            if (bytes < 1024) return $"{bytes} B";
-            if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
-            return $"{bytes / (1024.0 * 1024.0):F1} MB";
-        }
     }
 
-    public partial class AdapterTraffic : ObservableObject
+    public partial class AdapterTraffic : TrafficCounters
     {
         private string _name = string.Empty;
         public string Name
@@ -184,38 +156,9 @@ namespace NetVanguard.Core.Models
             get => _interfaceId;
             set => SetProperty(ref _interfaceId, value);
         }
-
-        private long _bytesSent;
-        public long BytesSent
-        {
-            get => _bytesSent;
-            set
-            {
-                if (SetProperty(ref _bytesSent, value))
-                {
-                    OnPropertyChanged(nameof(DisplayBytesSent));
-                }
-            }
-        }
-
-        private long _bytesReceived;
-        public long BytesReceived
-        {
-            get => _bytesReceived;
-            set
-            {
-                if (SetProperty(ref _bytesReceived, value))
-                {
-                    OnPropertyChanged(nameof(DisplayBytesReceived));
-                }
-            }
-        }
-
-        public string DisplayBytesReceived => NetworkApplication.FormatTraffic(BytesReceived);
-        public string DisplayBytesSent => NetworkApplication.FormatTraffic(BytesSent);
     }
 
-    public partial class DomainTraffic : ObservableObject
+    public partial class DomainTraffic : TrafficCounters
     {
         private string _domainName = "Resolving...";
         public string DomainName
@@ -268,35 +211,6 @@ namespace NetVanguard.Core.Models
             get => _lifetimeTotalBytesBlocked;
             set => SetProperty(ref _lifetimeTotalBytesBlocked, value);
         }
-
-        private long _bytesSent;
-        public long BytesSent
-        {
-            get => _bytesSent;
-            set
-            {
-                if (SetProperty(ref _bytesSent, value))
-                {
-                    OnPropertyChanged(nameof(DisplayBytesSent));
-                }
-            }
-        }
-
-        private long _bytesReceived;
-        public long BytesReceived
-        {
-            get => _bytesReceived;
-            set
-            {
-                if (SetProperty(ref _bytesReceived, value))
-                {
-                    OnPropertyChanged(nameof(DisplayBytesReceived));
-                }
-            }
-        }
-
-        public string DisplayBytesReceived => NetworkApplication.FormatTraffic(BytesReceived);
-        public string DisplayBytesSent => NetworkApplication.FormatTraffic(BytesSent);
     }
 
     public class NetworkConnection
@@ -323,8 +237,14 @@ namespace NetVanguard.Core.Models
         public LimitTargetType TargetType { get; set; }
         public string TargetName { get; set; } = string.Empty;
         public long? DataQuotaBytes { get; set; }
+        public long QuotaUsedBytes { get; set; }
         public long? ThrottleLimitBps { get; set; }
-        
+
+        public bool IsQuotaExceeded => DataQuotaBytes is { } quota && QuotaUsedBytes >= quota;
+
+        /// <summary>Why the limit is not being enforced, or null when there is no known problem.</summary>
+        public string? EnforcementProblem { get; set; }
+
         private long _totalBytesBlocked;
         public long TotalBytesBlocked
         {

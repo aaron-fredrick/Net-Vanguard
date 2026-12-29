@@ -1,0 +1,96 @@
+name: Bug report
+description: Something does not work as it should.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. For security problems, please use the [private form](https://github.com/aaron-fredrick/Net-Vanguard/security/advisories/new) instead.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the existing issues and did not find this problem.
+          required: true
+        - label: It is not one of the [known limitations](https://github.com/aaron-fredrick/Net-Vanguard#known-limitations).
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: I blocked an app, but it could still connect. I expected it to be offline.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Traffic Dashboard
+        2. Select an app
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part is affected?
+      options:
+        - Traffic dashboard
+        - Blocking an app
+        - Limits and quotas
+        - Firewall rules
+        - Settings
+        - Tray icon or starting with Windows
+        - Background service
+        - Installing or building
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Only once
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Net-Vanguard version
+      description: Shown in Settings under "About Net-Vanguard". If you built it yourself, add the commit.
+      placeholder: 0.1.0-dev (d5d183a)
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Windows + R and enter `winver`.
+      placeholder: Windows 11 25H2 (build 26200.1000)
+    validations:
+      required: true
+  - type: textarea
+    id: network
+    attributes:
+      label: Other network software
+      description: VPNs, antivirus programs and other firewalls can affect the results.
+      placeholder: For example a VPN, or none
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        In Settings, choose **Open logs folder** and copy the lines from around the time of the problem.
+        **This issue is public.** Logs can contain app names, addresses and your Windows user name, so remove anything private.
+      render: json
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else
+      description: Check screenshots for private details too.
