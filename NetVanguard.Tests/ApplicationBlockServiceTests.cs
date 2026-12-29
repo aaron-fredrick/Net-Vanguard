@@ -112,6 +112,21 @@ public class ApplicationBlockServiceTests
     }
 
     [Fact]
+    public void A_failed_block_turns_a_disabled_rule_off_again()
+    {
+        _blocks.SetBlocked(App, true);
+        _firewall.Rules.RemoveAll(r => r.Direction == FirewallDirection.Inbound);
+        var outbound = Assert.Single(_firewall.Rules);
+        outbound.Enabled = false;
+        _firewall.FailWhenAdding = FirewallDirection.Inbound;
+
+        Assert.Throws<UnauthorizedAccessException>(() => _blocks.SetBlocked(App, true));
+
+        Assert.Same(outbound, Assert.Single(_firewall.Rules));
+        Assert.False(outbound.Enabled);
+    }
+
+    [Fact]
     public void A_change_that_Windows_ignores_is_reported_as_a_failure()
     {
         _firewall.IgnoresChanges = true;
