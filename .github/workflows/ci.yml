@@ -39,6 +39,9 @@ jobs:
       - name: Test
         run: dotnet test NetVanguard.Tests --no-build -c Release --logger trx --results-directory TestResults
 
+      - name: Check that the service starts and records traffic
+        run: ./scripts/Test-ServiceStart.ps1 -Path NetVanguard.Daemon/bin/Release/net8.0/NetVanguard.Daemon.exe
+
       - name: Keep the test results
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
