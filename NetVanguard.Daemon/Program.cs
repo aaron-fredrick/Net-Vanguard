@@ -38,6 +38,7 @@ builder.Services.AddSingleton<ILimitStore>(_ => new SqliteLimitStore(databasePat
 builder.Services.AddHostedService<QuotaTrackingEngine>();
 builder.Services.AddHostedService<UpdatedAppBlocker>();
 builder.Services.AddHostedService<Worker>();
+builder.Services.AddHostedService<AppWatcher>();
 
 var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILogger<Program>>();

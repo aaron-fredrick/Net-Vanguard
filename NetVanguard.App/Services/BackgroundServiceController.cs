@@ -121,6 +121,7 @@ public sealed class BackgroundServiceController
             using var service = Process.Start(new ProcessStartInfo
             {
                 FileName = path,
+                Arguments = $"--AppProcessId {Environment.ProcessId}", // The service stops when this process ends.
                 WorkingDirectory = Path.GetDirectoryName(path),
                 UseShellExecute = false,
                 CreateNoWindow = true
