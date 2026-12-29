@@ -9,11 +9,10 @@ using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using LiveChartsCore.SkiaSharpView.Painting.Effects;
+using NetVanguard.App.Helpers;
 using NetVanguard.App.Services;
 using NetVanguard.Core.Models;
 using SkiaSharp;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using System.Diagnostics;
 
@@ -21,6 +20,11 @@ namespace NetVanguard.App.ViewModels
 {
     public partial class MainViewModel : ObservableObject
     {
+        private const int ChartPoints = 30;
+        private const int GridlineCount = 4;
+        private static readonly SKColor DownloadColor = new(0x2F, 0x81, 0xD6);
+        private static readonly SKColor UploadColor = new(0xD9, 0x70, 0x1E);
+
         private readonly ITrafficClientService _trafficClient;
         private readonly ObservableCollection<ObservableValue> _downloadValues = new();
         private readonly ObservableCollection<ObservableValue> _uploadValues = new();
@@ -36,59 +40,38 @@ namespace NetVanguard.App.ViewModels
                 if (SetProperty(ref _currentShowcase, value))
                 {
                     OnPropertyChanged(nameof(IsProcessView));
-                    OnPropertyChanged(nameof(IsDetailedView));
+                    OnPropertyChanged(nameof(IsAppsView));
                     OnPropertyChanged(nameof(IsAppListView));
                     OnPropertyChanged(nameof(IsAdapterView));
                     OnPropertyChanged(nameof(IsDomainView));
+                    OnPropertyChanged(nameof(NameHeader));
                     refreshCurrentView();
                 }
             }
         }
 
         public bool IsProcessView => CurrentShowcase == ShowcaseType.Process;
-        public bool IsDetailedView => CurrentShowcase == ShowcaseType.Detailed;
-        public bool IsAppListView => IsProcessView || IsDetailedView;
+        public bool IsAppsView => CurrentShowcase == ShowcaseType.Apps;
+        public bool IsAppListView => IsProcessView || IsAppsView;
         public bool IsAdapterView => CurrentShowcase == ShowcaseType.Adapter;
         public bool IsDomainView => CurrentShowcase == ShowcaseType.Domain;
 
-        private string _sortColumn = "Download";
-        public string SortColumn
-        {
-            get => _sortColumn;
-            set
-            {
-                if (SetProperty(ref _sortColumn, value))
-                {
-                    OnPropertyChanged(nameof(SortArrowName));
-                    OnPropertyChanged(nameof(SortArrowDownload));
-                    OnPropertyChanged(nameof(SortArrowUpload));
-                    OnPropertyChanged(nameof(SortArrowActivity));
-                    OnPropertyChanged(nameof(SortArrowDomain));
-                    OnPropertyChanged(nameof(SortArrowIP));
-                    UpdateSortBrushes();
-                    refreshCurrentView();
-                }
-            }
-        }
+        [ObservableProperty]
+        public partial string SortColumn { get; set; } = "Download";
 
-        private bool _isSortDescending = true;
-        public bool IsSortDescending
+        [ObservableProperty]
+        public partial bool IsSortDescending { get; set; } = true;
+
+        /// <summary>Called from XAML, which passes the current sort so that the arrow updates with it.</summary>
+        public string GetSortArrow(string column, string sortColumn, bool isDescending) =>
+            column != sortColumn ? string.Empty : isDescending ? "▼" : "▲";
+
+        public string NameHeader => CurrentShowcase switch
         {
-            get => _isSortDescending;
-            set
-            {
-                if (SetProperty(ref _isSortDescending, value))
-                {
-                    OnPropertyChanged(nameof(SortArrowName));
-                    OnPropertyChanged(nameof(SortArrowDownload));
-                    OnPropertyChanged(nameof(SortArrowUpload));
-                    OnPropertyChanged(nameof(SortArrowActivity));
-                    OnPropertyChanged(nameof(SortArrowDomain));
-                    OnPropertyChanged(nameof(SortArrowIP));
-                    refreshCurrentView();
-                }
-            }
-        }
+            ShowcaseType.Adapter => "Adapter",
+            ShowcaseType.Domain => "Domain / IP",
+            _ => "Process"
+        };
 
         [ObservableProperty]
         public partial ObservableCollection<NetworkApplication> ActiveApplications { get; set; } = new();
@@ -108,6 +91,8 @@ namespace NetVanguard.App.ViewModels
         [ObservableProperty]
         public partial NetworkApplication? SelectedApplication { get; set; }
 
+        public ApplicationActionsViewModel Actions { get; } = new();
+
         [ObservableProperty]
         public partial DomainTraffic? SelectedDomain { get; set; }
 
@@ -117,6 +102,8 @@ namespace NetVanguard.App.ViewModels
             OnPropertyChanged(nameof(IsDetailPaneVisible));
             OnPropertyChanged(nameof(AppDetailName));
             OnPropertyChanged(nameof(AppDetailPath));
+            OnPropertyChanged(nameof(AppDetailProcessId));
+            _ = Actions.ShowAsync(value);
             OnPropertyChanged(nameof(AppDetailDomains));
 
             if (value != null)
@@ -153,6 +140,7 @@ namespace NetVanguard.App.ViewModels
         // Safe Bind Proxies for Detail Pane
         public string AppDetailName => SelectedApplication?.ProcessName ?? string.Empty;
         public string AppDetailPath => SelectedApplication?.ExecutablePath ?? string.Empty;
+        public string AppDetailProcessId => $"PID {SelectedApplication?.ProcessId}";
         public List<string> AppDetailDomains => SelectedApplication?.ConnectedDomains ?? new();
 
         public string DomainDetailName => SelectedDomain?.DomainName ?? string.Empty;
@@ -160,31 +148,31 @@ namespace NetVanguard.App.ViewModels
         public List<string> DomainDetailApps => SelectedDomain?.EngagingProcesses ?? new();
         public List<string> DomainDetailDns => SelectedDomain?.DnsRecords ?? new();
 
-        public string AppDetailQuota => SelectedApplication?.DataQuotaBytes.HasValue == true 
-            ? NetworkApplication.FormatTraffic(SelectedApplication.DataQuotaBytes.Value) 
+        public string AppDetailQuota => SelectedApplication is { DataQuotaBytes: { } quota } app
+            ? UnitFormat.QuotaUsage(app.QuotaUsedBytes, quota)
             : "Unlimited";
             
         public string AppDetailThrottle => SelectedApplication?.ThrottleLimitBps.HasValue == true 
-            ? $"{SelectedApplication.ThrottleLimitBps.Value / 1024.0:F1} KB/s" 
+            ? UnitFormat.Speed(SelectedApplication.ThrottleLimitBps.Value) 
             : "Full Speed";
 
-        public string AppLifeTotal => SelectedApplication == null ? "0 B" 
-            : $"↓ {NetworkApplication.FormatTraffic(SelectedApplication.LifetimeTotalBytesReceived)}  ↑ {NetworkApplication.FormatTraffic(SelectedApplication.LifetimeTotalBytesSent)}";
+        public string AppLifeTotal => SelectedApplication == null ? UnitFormat.Size(0) 
+            : $"↓ {UnitFormat.Size(SelectedApplication.LifetimeTotalBytesReceived)}  ↑ {UnitFormat.Size(SelectedApplication.LifetimeTotalBytesSent)}";
         
-        public string AppLifePeak => SelectedApplication == null ? "0 B" 
-            : $"↓ {NetworkApplication.FormatTraffic(SelectedApplication.LifetimeMaxBytesReceived)}/s  ↑ {NetworkApplication.FormatTraffic(SelectedApplication.LifetimeMaxBytesSent)}/s";
+        public string AppLifePeak => SelectedApplication == null ? UnitFormat.Size(0) 
+            : $"↓ {UnitFormat.Speed(SelectedApplication.LifetimeMaxBytesReceived)}  ↑ {UnitFormat.Speed(SelectedApplication.LifetimeMaxBytesSent)}";
 
-        public string AppLifeBlocked => SelectedApplication == null ? "0 B"
-            : NetworkApplication.FormatTraffic(SelectedApplication.LifetimeTotalBytesBlocked);
+        public string AppLifeBlocked => SelectedApplication == null ? UnitFormat.Size(0)
+            : UnitFormat.Size(SelectedApplication.LifetimeTotalBytesBlocked);
 
-        public string DomainLifeTotal => SelectedDomain == null ? "0 B" 
-            : $"↓ {NetworkApplication.FormatTraffic(SelectedDomain.LifetimeTotalBytesReceived)}  ↑ {NetworkApplication.FormatTraffic(SelectedDomain.LifetimeTotalBytesSent)}";
+        public string DomainLifeTotal => SelectedDomain == null ? UnitFormat.Size(0) 
+            : $"↓ {UnitFormat.Size(SelectedDomain.LifetimeTotalBytesReceived)}  ↑ {UnitFormat.Size(SelectedDomain.LifetimeTotalBytesSent)}";
         
-        public string DomainLifePeak => SelectedDomain == null ? "0 B" 
-            : $"↓ {NetworkApplication.FormatTraffic(SelectedDomain.LifetimeMaxBytesReceived)}/s  ↑ {NetworkApplication.FormatTraffic(SelectedDomain.LifetimeMaxBytesSent)}/s";
+        public string DomainLifePeak => SelectedDomain == null ? UnitFormat.Size(0) 
+            : $"↓ {UnitFormat.Speed(SelectedDomain.LifetimeMaxBytesReceived)}  ↑ {UnitFormat.Speed(SelectedDomain.LifetimeMaxBytesSent)}";
 
-        public string DomainLifeBlocked => SelectedDomain == null ? "0 B"
-            : NetworkApplication.FormatTraffic(SelectedDomain.LifetimeTotalBytesBlocked);
+        public string DomainLifeBlocked => SelectedDomain == null ? UnitFormat.Size(0)
+            : UnitFormat.Size(SelectedDomain.LifetimeTotalBytesBlocked);
 
         private ISeries[] _trafficSeries = Array.Empty<ISeries>();
         public ISeries[] TrafficSeries
@@ -193,88 +181,30 @@ namespace NetVanguard.App.ViewModels
             set => SetProperty(ref _trafficSeries, value);
         }
 
-        public string SortArrowName => getArrow("Name");
-        public string SortArrowDownload => getArrow("Download");
-        public string SortArrowUpload => getArrow("Upload");
-        public string SortArrowActivity => getArrow("Activity");
-        public string SortArrowDomain => getArrow("Domain");
-        public string SortArrowIP => getArrow("IP");
-
-        private Brush _sortBrushName = new SolidColorBrush(Colors.Transparent);
-        public Brush SortBrushName => _sortBrushName;
-
-        private Brush _sortBrushDownload = new SolidColorBrush(Colors.Transparent);
-        public Brush SortBrushDownload => _sortBrushDownload;
-
-        private Brush _sortBrushUpload = new SolidColorBrush(Colors.Transparent);
-        public Brush SortBrushUpload => _sortBrushUpload;
-
-        private Brush _sortBrushActivity = new SolidColorBrush(Colors.Transparent);
-        public Brush SortBrushActivity => _sortBrushActivity;
-
-        private Brush _sortBrushDomain = new SolidColorBrush(Colors.Transparent);
-        public Brush SortBrushDomain => _sortBrushDomain;
-
-        private Brush _sortBrushIP = new SolidColorBrush(Colors.Transparent);
-        public Brush SortBrushIP => _sortBrushIP;
-
-        private string getArrow(string column)
-        {
-            if (SortColumn != column) return string.Empty;
-            return IsSortDescending ? " ▼" : " ▲";
-        }
-
-        private void UpdateSortBrushes()
-        {
-            try
-            {
-                if (Application.Current == null) return;
-
-                var highlight = (Brush)Application.Current.Resources["SystemControlBackgroundAltMediumHighBrush"];
-                var transparent = new SolidColorBrush(Colors.Transparent);
-
-                _sortBrushName = SortColumn == "Name" ? highlight : transparent;
-                _sortBrushDownload = SortColumn == "Download" ? highlight : transparent;
-                _sortBrushUpload = SortColumn == "Upload" ? highlight : transparent;
-                _sortBrushActivity = SortColumn == "Activity" ? highlight : transparent;
-                _sortBrushDomain = SortColumn == "Domain" ? highlight : transparent;
-                _sortBrushIP = SortColumn == "IP" ? highlight : transparent;
-
-                OnPropertyChanged(nameof(SortBrushName));
-                OnPropertyChanged(nameof(SortBrushDownload));
-                OnPropertyChanged(nameof(SortBrushUpload));
-                OnPropertyChanged(nameof(SortBrushActivity));
-                OnPropertyChanged(nameof(SortBrushDomain));
-                OnPropertyChanged(nameof(SortBrushIP));
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Error updating sort brushes: {ex.Message}");
-            }
-        }
-
         public MainViewModel()
         {
             _trafficClient = new TrafficClientService();
 
             try
             {
-                for (int i = 0; i < 30; i++)
+                // Empty points, because the speed before the app opened is unknown.
+                for (int i = 0; i < ChartPoints; i++)
                 {
-                    _downloadValues.Add(new ObservableValue(0));
-                    _uploadValues.Add(new ObservableValue(0));
+                    _downloadValues.Add(new ObservableValue(null));
+                    _uploadValues.Add(new ObservableValue(null));
                 }
+                UpdateSpeedAxis();
 
                 TrafficSeries = new ISeries[]
                 {
-                    new LineSeries<ObservableValue> { Values = _downloadValues, Name = "Download (MB)", Fill = new SolidColorPaint(SKColors.Blue.WithAlpha(15)), Stroke = new SolidColorPaint(SKColors.Blue) { StrokeThickness = 3 }, GeometrySize = 0, LineSmoothness = 1 },
-                    new LineSeries<ObservableValue> { Values = _uploadValues, Name = "Upload (MB)", Fill = new SolidColorPaint(SKColors.Purple.WithAlpha(15)), Stroke = new SolidColorPaint(SKColors.Purple) { StrokeThickness = 3 }, GeometrySize = 0, LineSmoothness = 1 }
+                    CreateSpeedSeries("Download", _downloadValues, DownloadColor),
+                    CreateSpeedSeries("Upload", _uploadValues, UploadColor)
                 };
 
                 _trafficClient.OnMessageReceived += (s, msg) => UpdateData(msg);
                 _trafficClient.StartListening();
-                
-                UpdateSortBrushes();
+
+                App.AppSettings.UnitsChanged += (_, _) => OnUnitsChanged();
             }
             catch (Exception ex)
             {
@@ -282,11 +212,42 @@ namespace NetVanguard.App.ViewModels
             }
         }
 
+        private static LineSeries<ObservableValue> CreateSpeedSeries(string name, ObservableCollection<ObservableValue> values, SKColor color) => new()
+        {
+            Values = values,
+            Name = name,
+            Fill = new SolidColorPaint(color.WithAlpha(30)),
+            Stroke = new SolidColorPaint(color) { StrokeThickness = 2 },
+            GeometrySize = 0,
+            LineSmoothness = 0, // Smoothing would draw speeds that were never measured.
+            YToolTipLabelFormatter = point => App.AppSettings.Units.FormatSpeed(point.Coordinate.PrimaryValue)
+        };
+
+        private static void AddSpeed(ObservableCollection<ObservableValue> values, long bytesPerSecond)
+        {
+            values.Add(new ObservableValue(bytesPerSecond));
+            if (values.Count > ChartPoints) values.RemoveAt(0);
+        }
+
+        private void UpdateSpeedAxis()
+        {
+            double step = App.AppSettings.Units.GetGridlineStep(_downloadValues.Concat(_uploadValues).Max(point => point.Value ?? 0), GridlineCount);
+            YAxes[0].MinStep = step;
+            YAxes[0].MaxLimit = step * GridlineCount;
+        }
+
+        // Set explicitly because the chart library follows the Windows theme, not the one chosen in Settings.
+        public SolidColorPaint ChartTextPaint { get; } = new(SKColors.Gray);
+        public SolidColorPaint TooltipTextPaint { get; } = new(SKColors.White);
+        public SolidColorPaint TooltipBackgroundPaint { get; } = new(new SKColor(0x2B, 0x2B, 0x2B));
+
         public Axis[] XAxes { get; } = 
         { 
             new Axis 
             { 
                 IsVisible = false,
+                MinLimit = 0,
+                MaxLimit = ChartPoints - 1,
                 CrosshairPaint = new SolidColorPaint(SKColors.Gray.WithAlpha(100)) 
                 { 
                     StrokeThickness = 2, 
@@ -298,8 +259,11 @@ namespace NetVanguard.App.ViewModels
         { 
             new Axis 
             { 
-                Name = "MB", 
-                NamePaint = new SolidColorPaint(SKColors.Gray), 
+                MinLimit = 0,
+                ForceStepToMin = true,
+                Labeler = speed => App.AppSettings.Units.FormatSpeed(speed),
+                TextSize = 12,
+                SeparatorsPaint = new SolidColorPaint(SKColors.Gray.WithAlpha(80)),
                 LabelsPaint = new SolidColorPaint(SKColors.Gray),
                 CrosshairPaint = new SolidColorPaint(SKColors.Gray.WithAlpha(50)) 
                 { 
@@ -319,8 +283,21 @@ namespace NetVanguard.App.ViewModels
         [RelayCommand]
         private void ToggleSort(string column)
         {
-            if (SortColumn == column) IsSortDescending = !IsSortDescending;
-            else { SortColumn = column; IsSortDescending = true; }
+            IsSortDescending = SortColumn != column || !IsSortDescending;
+            SortColumn = column;
+            refreshCurrentView();
+        }
+
+        private void OnUnitsChanged()
+        {
+            UpdateSpeedAxis();
+
+            // The formatted text only updates when its value does, so rebuild the rows to apply the new units.
+            ActiveApplications.Clear();
+            AdapterTraffic.Clear();
+            DomainTraffic.Clear();
+            refreshCurrentView();
+            RefreshDetail();
         }
 
         [RelayCommand]
@@ -342,14 +319,9 @@ namespace NetVanguard.App.ViewModels
                 {
                     if (message.Applications == null) return;
 
-                    double totalDl = message.Applications.Sum(a => a.BytesReceived) / (1024.0 * 1024.0);
-                    double totalUl = message.Applications.Sum(a => a.BytesSent) / (1024.0 * 1024.0);
-                    
-                    _downloadValues.Add(new ObservableValue(totalDl));
-                    _uploadValues.Add(new ObservableValue(totalUl));
-                    
-                    if (_downloadValues.Count > 30) _downloadValues.RemoveAt(0);
-                    if (_uploadValues.Count > 30) _uploadValues.RemoveAt(0);
+                    AddSpeed(_downloadValues, message.DownloadBytesPerSecond);
+                    AddSpeed(_uploadValues, message.UploadBytesPerSecond);
+                    UpdateSpeedAxis();
 
                     refreshCurrentView();
                 }
@@ -358,37 +330,6 @@ namespace NetVanguard.App.ViewModels
                     Debug.WriteLine($"Error in UpdateData Dispatcher: {ex.Message}");
                 }
             });
-        }
-
-        public async void SendSetLimitCommand(string processName, long? quotaBytes, long? throttleBps)
-        {
-            try
-            {
-                var payload = new 
-                { 
-                    ProcessName = processName, 
-                    DataQuotaBytes = quotaBytes, 
-                    ThrottleLimitBps = throttleBps 
-                };
-
-                var cmd = new CommandMessage
-                {
-                    Command = CommandType.SetLimit,
-                    Payload = System.Text.Json.JsonSerializer.Serialize(payload)
-                };
-
-                var pipeClient = new System.IO.Pipes.NamedPipeClientStream(
-                    ".", NetVanguard.Core.Infrastructure.PipeConstants.CommandPipeName, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
-
-                await pipeClient.ConnectAsync(5000);
-
-                using var writer = new System.IO.StreamWriter(pipeClient) { AutoFlush = true };
-                await writer.WriteLineAsync(System.Text.Json.JsonSerializer.Serialize(cmd));
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Error sending SetLimit command to Daemon: {ex.Message}");
-            }
         }
 
         private void refreshCurrentView()
@@ -402,7 +343,7 @@ namespace NetVanguard.App.ViewModels
                     case ShowcaseType.Process:
                         syncApps(_lastMessage.Applications ?? new());
                         break;
-                    case ShowcaseType.Detailed:
+                    case ShowcaseType.Apps:
                         syncApps((_lastMessage.Applications ?? new()).Where(a => !isSystemProcess(a)));
                         break;
                     case ShowcaseType.Adapter:
@@ -428,89 +369,92 @@ namespace NetVanguard.App.ViewModels
 
         private void syncApps(IEnumerable<NetworkApplication> apps)
         {
-            var sorted = SortColumn switch
+            var visible = TakeWithSelected(Sort(apps, app => app.ProcessName), 30, app => app.ProcessId == SelectedApplication?.ProcessId);
+            syncCollection(ActiveApplications, visible, (a, b) => a.ProcessId == b.ProcessId, (target, source) =>
             {
-                "Name" => IsSortDescending ? apps.OrderByDescending(a => a.ProcessName) : apps.OrderBy(a => a.ProcessName),
-                "Download" => IsSortDescending ? apps.OrderByDescending(a => a.BytesReceived) : apps.OrderBy(a => a.BytesReceived),
-                "Upload" => IsSortDescending ? apps.OrderByDescending(a => a.BytesSent) : apps.OrderBy(a => a.BytesSent),
-                "Activity" => IsSortDescending ? apps.OrderByDescending(a => a.LastSeen) : apps.OrderBy(a => a.LastSeen),
-                _ => apps.OrderByDescending(a => a.BytesReceived)
-            };
-            syncCollection(ActiveApplications, sorted.Take(30).ToList(), (a, b) => a.ProcessId == b.ProcessId, (target, source) => {
-                target.BytesReceived = source.BytesReceived;
-                target.BytesSent = source.BytesSent;
+                target.CopyTrafficFrom(source);
                 target.LastSeen = source.LastSeen;
                 target.ProcessName = source.ProcessName;
                 target.ConnectedDomains = source.ConnectedDomains;
-                
-                // Copy Lifetime Stats
+                target.DataQuotaBytes = source.DataQuotaBytes;
+                target.QuotaUsedBytes = source.QuotaUsedBytes;
+                target.ThrottleLimitBps = source.ThrottleLimitBps;
                 target.LifetimeTotalBytesSent = source.LifetimeTotalBytesSent;
                 target.LifetimeTotalBytesReceived = source.LifetimeTotalBytesReceived;
                 target.LifetimeMaxBytesSent = source.LifetimeMaxBytesSent;
                 target.LifetimeMaxBytesReceived = source.LifetimeMaxBytesReceived;
                 target.LifetimeTotalBytesBlocked = source.LifetimeTotalBytesBlocked;
-
-                if (SelectedApplication?.ProcessId == target.ProcessId)
-                {
-                    OnPropertyChanged(nameof(SelectedApplication));
-                    OnPropertyChanged(nameof(AppLifeTotal));
-                    OnPropertyChanged(nameof(AppLifePeak));
-                    OnPropertyChanged(nameof(AppLifeBlocked));
-                }
-                
-                // Clear loading state after sync
-                IsAppStatsLoading = false;
             });
+
+            if (SelectedApplication is { } selected)
+            {
+                SelectedApplication = ActiveApplications.FirstOrDefault(app => app.ProcessId == selected.ProcessId) ?? selected;
+                RefreshDetail();
+            }
+            IsAppStatsLoading = false;
         }
 
         private void syncAdapters(IEnumerable<AdapterTraffic> adapters)
         {
-            var sorted = SortColumn switch
-            {
-                "Name" => IsSortDescending ? adapters.OrderByDescending(a => a.Name) : adapters.OrderBy(a => a.Name),
-                "Download" => IsSortDescending ? adapters.OrderByDescending(a => a.BytesReceived) : adapters.OrderBy(a => a.BytesReceived),
-                "Upload" => IsSortDescending ? adapters.OrderByDescending(a => a.BytesSent) : adapters.OrderBy(a => a.BytesSent),
-                _ => IsSortDescending ? adapters.OrderByDescending(a => a.BytesReceived) : adapters.OrderBy(a => a.BytesReceived)
-            };
-            syncCollection(AdapterTraffic, sorted.ToList(), (a, b) => a.Name == b.Name, (target, source) => {
-                target.BytesReceived = source.BytesReceived;
-                target.BytesSent = source.BytesSent;
-            });
+            syncCollection(AdapterTraffic, Sort(adapters, adapter => adapter.Name).ToList(), (a, b) => a.Name == b.Name,
+                (target, source) => target.CopyTrafficFrom(source));
         }
 
         private void syncDomains(IEnumerable<DomainTraffic> domains)
         {
-            var sorted = SortColumn switch
+            var visible = TakeWithSelected(Sort(domains, domain => domain.DomainName), 50, domain => domain.RemoteIp == SelectedDomain?.RemoteIp);
+            syncCollection(DomainTraffic, visible, (a, b) => a.RemoteIp == b.RemoteIp, (target, source) =>
             {
-                "Domain" => IsSortDescending ? domains.OrderByDescending(a => a.DomainName) : domains.OrderBy(a => a.DomainName),
-                "IP" => IsSortDescending ? domains.OrderByDescending(a => a.RemoteIp) : domains.OrderBy(a => a.RemoteIp),
-                "Download" => IsSortDescending ? domains.OrderByDescending(a => a.BytesReceived) : domains.OrderBy(a => a.BytesReceived),
-                "Upload" => IsSortDescending ? domains.OrderByDescending(a => a.BytesSent) : domains.OrderBy(a => a.BytesSent),
-                _ => IsSortDescending ? domains.OrderByDescending(a => a.BytesReceived) : domains.OrderBy(a => a.BytesReceived)
-            };
-            syncCollection(DomainTraffic, sorted.Take(50).ToList(), (a, b) => a.RemoteIp == b.RemoteIp, (target, source) => {
-                target.BytesReceived = source.BytesReceived;
-                target.BytesSent = source.BytesSent;
+                target.CopyTrafficFrom(source);
                 target.DomainName = source.DomainName;
                 target.EngagingProcesses = source.EngagingProcesses;
-                
-                // Copy Lifetime Stats
+                target.DnsRecords = source.DnsRecords;
                 target.LifetimeTotalBytesSent = source.LifetimeTotalBytesSent;
                 target.LifetimeTotalBytesReceived = source.LifetimeTotalBytesReceived;
                 target.LifetimeMaxBytesSent = source.LifetimeMaxBytesSent;
                 target.LifetimeMaxBytesReceived = source.LifetimeMaxBytesReceived;
                 target.LifetimeTotalBytesBlocked = source.LifetimeTotalBytesBlocked;
-
-                if (SelectedDomain?.RemoteIp == target.RemoteIp)
-                {
-                    OnPropertyChanged(nameof(SelectedDomain));
-                    OnPropertyChanged(nameof(DomainLifeTotal));
-                    OnPropertyChanged(nameof(DomainLifePeak));
-                    OnPropertyChanged(nameof(DomainLifeBlocked));
-                }
-
-                IsDomainStatsLoading = false;
             });
+
+            if (SelectedDomain is { } selected)
+            {
+                SelectedDomain = DomainTraffic.FirstOrDefault(domain => domain.RemoteIp == selected.RemoteIp) ?? selected;
+                RefreshDetail();
+            }
+            IsDomainStatsLoading = false;
+        }
+
+        private IEnumerable<T> Sort<T>(IEnumerable<T> items, Func<T, string> getName) where T : TrafficCounters
+        {
+            Func<T, IComparable> key = SortColumn switch
+            {
+                "Name" => getName,
+                "DownloadSpeed" => item => item.DownloadBytesPerSecond,
+                "UploadSpeed" => item => item.UploadBytesPerSecond,
+                "Upload" => item => item.BytesSent,
+                "Activity" when typeof(T) == typeof(NetworkApplication) => item => ((NetworkApplication)(object)item).LastSeen,
+                _ => item => item.BytesReceived
+            };
+            return IsSortDescending ? items.OrderByDescending(key) : items.OrderBy(key);
+        }
+
+        /// <summary>The first rows, plus the selected one, so its details stay open and up to date wherever it ranks.</summary>
+        private static List<T> TakeWithSelected<T>(IEnumerable<T> sorted, int count, Func<T, bool> isSelected) =>
+            sorted.Where((item, index) => index < count || isSelected(item)).ToList();
+
+        /// <summary>
+        /// Updates the open details. This also selects the row again, because the list drops its selection when rows move.
+        /// </summary>
+        private void RefreshDetail()
+        {
+            string[] properties =
+            [
+                nameof(SelectedApplication), nameof(AppDetailQuota), nameof(AppDetailThrottle),
+                nameof(AppLifeTotal), nameof(AppLifePeak), nameof(AppLifeBlocked), nameof(AppDetailDomains),
+                nameof(SelectedDomain), nameof(DomainDetailName), nameof(DomainLifeTotal), nameof(DomainLifePeak),
+                nameof(DomainLifeBlocked), nameof(DomainDetailApps), nameof(DomainDetailDns)
+            ];
+            foreach (var property in properties) OnPropertyChanged(property);
         }
 
         private void syncCollection<T>(ObservableCollection<T> current, List<T> newList, Func<T, T, bool> identityMatch, Action<T, T> updateAction) where T : class
@@ -522,10 +466,7 @@ namespace NetVanguard.App.ViewModels
                 {
                     if (!newList.Any(n => identityMatch(n, current[i])))
                     {
-                        var dropped = current[i];
                         current.RemoveAt(i);
-                        if (ReferenceEquals(SelectedApplication, dropped)) SelectedApplication = null;
-                        if (ReferenceEquals(SelectedDomain, dropped)) SelectedDomain = null;
                     }
                 }
 

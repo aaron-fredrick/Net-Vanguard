@@ -32,6 +32,12 @@ namespace NetVanguard.Core.Models
         public string? ApplicationName { get; set; }
 
         /// <summary>
+        /// Must be set when adding a rule that names no application, because such a rule affects every
+        /// application. Not populated for rules read from Windows.
+        /// </summary>
+        public bool AppliesToAllApplications { get; set; }
+
+        /// <summary>
         /// Gets or sets the description of the rule.
         /// </summary>
         public string? Description { get; set; }

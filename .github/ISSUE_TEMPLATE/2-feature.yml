@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest something new or an improvement.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the existing issues and did not find this idea.
+          required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe the problem first, not only the solution.
+      placeholder: My mobile hotspot has a monthly limit, and I only notice when it is used up.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      placeholder: A warning when I have used 80% of a monthly amount.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today?
+      description: Workarounds, or other apps that do this well.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to help?
+      options:
+        - label: I could work on this myself.

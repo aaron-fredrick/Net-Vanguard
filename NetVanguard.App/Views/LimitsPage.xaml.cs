@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml.Controls;
+using NetVanguard.App.Helpers;
 using NetVanguard.App.ViewModels;
 using NetVanguard.Core.Models;
 
@@ -19,14 +20,13 @@ namespace NetVanguard.App.Views
         {
             var cmbType = new ComboBox { Header = "Target Type", ItemsSource = System.Enum.GetValues(typeof(LimitTargetType)), SelectedIndex = 0, HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch };
             var txtName = new TextBox { Header = "Target Identifier", PlaceholderText = "e.g. chrome.exe or youtube.com" };
-            var txtQuota = new TextBox { Header = "Data Quota (MB) [Optional]", PlaceholderText = "e.g. 50" };
-            var txtThrottle = new TextBox { Header = "Bandwidth Throttle (Bytes/s) [Optional]", PlaceholderText = "e.g. 1048576" };
+            var limits = new LimitInputs();
 
             var panel = new StackPanel { Spacing = 12 };
             panel.Children.Add(cmbType);
             panel.Children.Add(txtName);
-            panel.Children.Add(txtQuota);
-            panel.Children.Add(txtThrottle);
+            panel.Children.Add(limits.Quota);
+            panel.Children.Add(limits.Speed);
 
             var dialog = new ContentDialog
             {
@@ -35,6 +35,7 @@ namespace NetVanguard.App.Views
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Primary,
                 Content = panel,
+                RequestedTheme = ActualTheme, // Dialogs do not inherit the theme chosen in Settings.
                 XamlRoot = this.XamlRoot
             };
 
@@ -42,10 +43,7 @@ namespace NetVanguard.App.Views
             if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(txtName.Text))
             {
                 var targetType = (LimitTargetType)cmbType.SelectedItem;
-                long? quota = string.IsNullOrWhiteSpace(txtQuota.Text) ? null : long.Parse(txtQuota.Text) * 1024 * 1024;
-                long? throttle = string.IsNullOrWhiteSpace(txtThrottle.Text) ? null : long.Parse(txtThrottle.Text);
-
-                ViewModel.TransmitSetLimitCommand(targetType, txtName.Text.Trim(), quota, throttle);
+                ViewModel.TransmitSetLimitCommand(targetType, txtName.Text.Trim(), limits.QuotaBytes, limits.BytesPerSecond);
             }
         }
 

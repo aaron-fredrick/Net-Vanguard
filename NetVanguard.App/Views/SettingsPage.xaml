@@ -5,7 +5,12 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:helpers="using:NetVanguard.App.Helpers"
+    xmlns:converters="using:NetVanguard.App.Converters"
     mc:Ignorable="d" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <Page.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+    </Page.Resources>
 
     <Grid Padding="24">
         <Grid.RowDefinitions>
@@ -15,7 +20,8 @@
 
         <TextBlock Grid.Row="0" Text="Application Settings" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,24" />
 
-        <StackPanel Grid.Row="1" Spacing="24">
+        <ScrollViewer Grid.Row="1">
+        <StackPanel Spacing="24">
             
             <Border Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="16">
                 <StackPanel Spacing="12">
@@ -27,21 +33,50 @@
                               Width="200"
                               helpers:CursorExtensions.Cursor="Hand"/>
                               
-                    <TextBlock Text="Changes to the application theme are saved instantly and apply across the entire application." 
+                    <ComboBox Header="Data units"
+                              ItemsSource="{x:Bind ViewModel.AvailableUnits}"
+                              SelectedIndex="{x:Bind ViewModel.SelectedUnitsIndex, Mode=TwoWay}"
+                              MinWidth="200"
+                              helpers:CursorExtensions.Cursor="Hand"/>
+
+                    <TextBlock Text="Changes are saved instantly and apply across the entire application."
                                Foreground="Gray" FontSize="12" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
             <Border Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="16">
                 <StackPanel Spacing="12">
+                    <TextBlock Text="Background" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <ToggleSwitch Header="Start with Windows, in the system tray"
+                                  IsOn="{x:Bind ViewModel.StartsWithWindows, Mode=TwoWay}"
+                                  IsEnabled="{x:Bind ViewModel.CanChangeStartsWithWindows, Mode=OneWay}"/>
+                    <TextBlock Text="Traffic is only counted, and quotas only work, while Net-Vanguard is running. Apps you blocked stay blocked either way."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="This copy is outside Program Files, so another program on this PC could replace it and gain administrator rights at the next sign-in. Turn this on only if you accept that."
+                               Visibility="{x:Bind ViewModel.IsStartupUnprotected, Converter={StaticResource BoolToVisibilityConverter}}"
+                               Foreground="{ThemeResource SystemFillColorCautionBrush}" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.StartupProblem, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.HasStartupProblem, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                               Foreground="{ThemeResource SystemFillColorCriticalBrush}" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+                    <ToggleSwitch Header="Keep running in the system tray when I close the window"
+                                  IsOn="{x:Bind ViewModel.KeepRunningInTray, Mode=TwoWay}"/>
+                    <TextBlock Text="When this is off, closing the window also stops monitoring, quotas and speed limits."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    <Button Content="Open logs folder" Command="{x:Bind ViewModel.OpenLogsCommand}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="12">
                     <TextBlock Text="About Net-Vanguard" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="Version: 0.1.00-dev" />
+                    <TextBlock Text="{x:Bind ViewModel.VersionText}" />
                     <TextBlock Text="License: PolyForm Noncommercial 1.0.0" />
-                    <TextBlock Text="An advanced, high-performance network tracking and Windows Firewall management utility built using modern C# 12 and .NET 8." 
+                    <TextBlock Text="Shows which apps use your network, sets data quotas, and blocks apps through Windows Firewall." 
                                TextWrapping="Wrap" Foreground="Gray" />
                 </StackPanel>
             </Border>
             
         </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Page>
