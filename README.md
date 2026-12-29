@@ -49,7 +49,7 @@ dotnet run --project NetVanguard.App
 
 Windows asks for administrator rights, which are needed to read traffic and change the firewall. The app starts and stops its background service for you.
 
-To quit completely, right-click the tray icon and choose **Quit**.
+To quit completely, right-click the tray icon and choose **Quit**. The background service also stops by itself if the app ends in any other way.
 
 ### Remove it
 
