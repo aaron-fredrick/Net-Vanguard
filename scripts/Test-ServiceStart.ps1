@@ -17,7 +17,8 @@ $stopLimitSeconds = 15
 $commands = @{ GetLimits = 5; Shutdown = 7 } # The CommandType values
 
 # Without this, the check could talk to, and stop, a service that is already in use.
-if (Test-Path "\\.\pipe\${PipePrefix}_CommandPipe") { throw 'A Net-Vanguard service is already running. Close it first.' }
+# Listing the pipes leaves that service undisturbed, while Test-Path would connect to it.
+if ([IO.Directory]::GetFiles('\\.\pipe\') -contains "\\.\pipe\${PipePrefix}_CommandPipe") { throw 'A Net-Vanguard service is already running. Close it first.' }
 
 $folder = Join-Path ([IO.Path]::GetTempPath()) "net-vanguard-check-$([guid]::NewGuid())"
 $logs = Join-Path $folder 'logs'
