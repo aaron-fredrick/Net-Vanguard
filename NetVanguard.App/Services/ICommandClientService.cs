@@ -17,6 +17,12 @@ namespace NetVanguard.App.Services
         /// <summary>Returns why the change failed, or null once Windows has applied it.</summary>
         Task<string?> SetApplicationBlockedAsync(string executablePath, bool blocked);
 
+        /// <summary>The domains and addresses blocked for every app, or null and the reason when they are not known.</summary>
+        Task<(IReadOnlyList<string>? Sites, string? Problem)> GetBlockedSitesAsync();
+
+        /// <summary>Returns why the change failed, or null once Windows has applied it.</summary>
+        Task<string?> SetSiteBlockedAsync(string site, bool blocked);
+
         /// <summary>Returns why the limit was not saved, or null when it was. A null limit means none.</summary>
         Task<string?> SetProcessLimitAsync(string processName, long? quotaBytes, long? bytesPerSecond);
 

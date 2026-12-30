@@ -378,6 +378,13 @@
                                             <TextBlock Text="{x:Bind ViewModel.DomainDetailIp, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource SystemAccentColor}"/>
                                         </StackPanel>
 
+                                        <StackPanel Spacing="8">
+                                            <Button HorizontalAlignment="Stretch" FontSize="12" Content="{x:Bind ViewModel.AddressBlockButtonText, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.BlockedSites.CanChange, Mode=OneWay}" Click="ToggleAddressBlock_Click"
+                                                    ToolTipService.ToolTip="Applies to every app, in both directions, until you unblock it"/>
+                                            <TextBlock Text="{x:Bind ViewModel.BlockedSites.Problem, Mode=OneWay}" Visibility="{x:Bind ViewModel.BlockedSites.HasProblem, Mode=OneWay}"
+                                                       FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Assertive"/>
+                                        </StackPanel>
+
                                         <Border Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="4" Padding="12">
                                             <StackPanel Spacing="8">
                                                 <TextBlock Text="DNS Metadata" FontWeight="SemiBold" FontSize="12"/>

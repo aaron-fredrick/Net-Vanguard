@@ -73,6 +73,11 @@ namespace NetVanguard.Core.Models
         public string? RemotePorts { get; set; }
         
         /// <summary>
+        /// The remote addresses or ranges the rule applies to, separated by commas. Null for any.
+        /// </summary>
+        public string? RemoteAddresses { get; set; }
+
+        /// <summary>
         /// Indicates whether this rule was created by Net-Vanguard.
         /// Used to organize/filter rules easily.
         /// </summary>

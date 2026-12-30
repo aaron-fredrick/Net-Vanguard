@@ -29,6 +29,12 @@ namespace NetVanguard.Core.Services
         void SetRuleEnabled(string ruleName, bool enabled);
 
         /// <summary>
+        /// Replaces the remote addresses of an existing rule.
+        /// </summary>
+        /// <param name="remoteAddresses">Addresses or ranges, separated by commas. Never empty, because that would mean every address.</param>
+        void SetRuleRemoteAddresses(string ruleName, string remoteAddresses);
+
+        /// <summary>
         /// Deletes a rule from the firewall natively.
         /// </summary>
         /// <param name="ruleName">The rule to delete.</param>
