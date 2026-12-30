@@ -53,6 +53,6 @@ To build the same zip file as a release:
 
 ## Review
 
-Every pull request must pass the build, the tests, a check that the service starts and records traffic, and the CodeQL security scan. Say what you tested yourself, especially anything that needs administrator rights, because the automated checks cannot cover that.
+Every pull request must pass the build, the tests, a check that the service starts, records traffic and blocks apps, and the CodeQL security scan. Say what you tested yourself, especially anything that needs administrator rights, because the automated checks cannot cover that.
 
 By contributing, you agree that your contribution is licensed under the project's [license](LICENSE).

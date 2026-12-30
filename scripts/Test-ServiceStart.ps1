@@ -1,9 +1,10 @@
 <#
 .SYNOPSIS
-Starts the built service, checks that it answers and records traffic, then asks it to stop.
+Starts the built service, checks that it answers, records traffic and blocks an app, then asks it to stop.
 .DESCRIPTION
 Unit tests never run the service itself, so they cannot notice a package that stops it from starting.
-Recording traffic needs administrator rights. Without them, that part is skipped with a warning.
+Recording and blocking need administrator rights. Without them, those parts are skipped with a warning.
+Blocking needs Windows Firewall to be on. It is tried on a copy of curl, and its rules are removed afterwards.
 #>
 param(
     [Parameter(Mandatory)][string]$Path,
@@ -13,28 +14,34 @@ param(
 $ErrorActionPreference = 'Stop'
 $startLimitSeconds = 30
 $trafficLimitSeconds = 60
+$blockLimitSeconds = 90
 $stopLimitSeconds = 15
-$commands = @{ GetLimits = 5; Shutdown = 7 } # The CommandType values
+$commands = @{ SetLimit = 4; GetLimits = 5; DeleteLimit = 6; Shutdown = 7; SetApplicationBlocked = 8 } # The CommandType values
+$testSite = 'https://github.com'
+$largeFile = 'https://api.nuget.org/v3-flatcontainer/skiasharp.nativeassets.winui/3.119.2/skiasharp.nativeassets.winui.3.119.2.nupkg'
 
 # Without this, the check could talk to, and stop, a service that is already in use.
 # Listing the pipes leaves that service undisturbed, while Test-Path would connect to it.
 if ([IO.Directory]::GetFiles('\\.\pipe\') -contains "\\.\pipe\${PipePrefix}_CommandPipe") { throw 'A Net-Vanguard service is already running. Close it first.' }
 
-$folder = Join-Path ([IO.Path]::GetTempPath()) "net-vanguard-check-$([guid]::NewGuid())"
+# GetFullPath expands a short name such as RUNNER~1, which a firewall rule would not match.
+$folder = Join-Path ([IO.Path]::GetFullPath([IO.Path]::GetTempPath())) "net-vanguard-check-$([guid]::NewGuid())"
 $logs = Join-Path $folder 'logs'
 $errors = Join-Path $folder 'errors.txt'
+$testApp = Join-Path $folder 'nv-check.exe'
+$curl = Join-Path $env:SystemRoot 'System32\curl.exe'
 New-Item $folder -ItemType Directory | Out-Null
 
 function Assert-Running {
     if ($service.HasExited) { throw "The service closed by itself with exit code $($service.ExitCode)." }
 }
 
-function Send-Command([string]$Name) {
+function Send-Command([string]$Name, $Payload) {
     $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', "${PipePrefix}_CommandPipe", 'InOut')
     try {
         $pipe.Connect(1000)
         $writer = [IO.StreamWriter]::new($pipe)
-        $writer.WriteLine((@{ Command = $commands[$Name]; Payload = '' } | ConvertTo-Json -Compress))
+        $writer.WriteLine((@{ Command = $commands[$Name]; Payload = "$(if ($Payload) { ConvertTo-Json $Payload -Compress })" } | ConvertTo-Json -Compress))
         $writer.Flush()
         $reply = [IO.StreamReader]::new($pipe).ReadLine() | ConvertFrom-Json
     }
@@ -50,6 +57,42 @@ function Get-RecordedBytes {
     }
     finally { $pipe.Dispose() }
     ($update.Applications | Measure-Object BytesReceived -Sum).Sum
+}
+
+function Test-Online([string]$Program) {
+    & $Program --silent --output NUL --max-time 8 $testSite
+    $LASTEXITCODE -eq 0
+}
+
+function Wait-Online([bool]$Expected, [string]$Problem) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ((Test-Online $testApp) -ne $Expected) {
+        Assert-Running
+        if ($clock.Elapsed.TotalSeconds -gt $blockLimitSeconds) { throw $Problem }
+        Start-Sleep 1
+    }
+    # Otherwise a lost connection would look like a working block.
+    if (-not (Test-Online $curl)) { throw 'This computer is offline, so blocking could not be checked.' }
+}
+
+function Test-Block {
+    Copy-Item $curl $testApp
+    Wait-Online $true 'The test app could not get online before it was blocked.'
+
+    Send-Command SetApplicationBlocked @{ ExecutablePath = $testApp; Blocked = $true }
+    Wait-Online $false 'A blocked app could still get online.'
+    Send-Command SetApplicationBlocked @{ ExecutablePath = $testApp; Blocked = $false }
+    Wait-Online $true 'An unblocked app could not get online again.'
+    Write-Host 'The service blocked an app and unblocked it again.'
+
+    $process = 0 # The LimitTargetType value
+    Send-Command SetLimit @{ TargetType = $process; TargetName = 'nv-check'; DataQuotaBytes = 1000000 }
+    $download = Start-Process $testApp '--silent', '--output', 'NUL', '--limit-rate', '500K', $largeFile -PassThru -WindowStyle Hidden
+    try { Wait-Online $false 'An app that used up its quota could still get online.' }
+    finally { if (-not $download.HasExited) { $download.Kill() } }
+    Send-Command DeleteLimit @{ TargetType = $process; TargetName = 'nv-check' }
+    Wait-Online $true 'An app could not get online again after its quota was deleted.'
+    Write-Host 'The service blocked an app that used up its quota, and unblocked it when the quota was deleted.'
 }
 
 $service = Start-Process $Path "--FileLogging:Directory=`"$logs`"", "--Storage:Directory=`"$folder\data`"" `
@@ -76,8 +119,9 @@ try {
             Start-Sleep 1
         }
         Write-Host "The service recorded $bytes received bytes."
+        Test-Block
     }
-    else { Write-Warning 'Not running as administrator, so recording traffic was not checked.' }
+    else { Write-Warning 'Not running as administrator, so recording and blocking were not checked.' }
 
     Send-Command Shutdown
     if (-not $service.WaitForExit($stopLimitSeconds * 1000)) { throw 'The service did not stop when asked.' }
@@ -89,4 +133,9 @@ catch {
     Get-Content $errors, "$logs\*" -ErrorAction SilentlyContinue | Select-Object -First 60 | Write-Host
     throw
 }
-finally { Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue }
+finally {
+    if (Test-Path $testApp) {
+        Get-NetFirewallRule -DisplayName 'Net-Vanguard: *' | Where-Object { $_.DisplayName.Contains($testApp) } | Remove-NetFirewallRule
+    }
+    Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
+}
