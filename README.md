@@ -71,8 +71,7 @@ To show names instead of numbers, Net-Vanguard looks up the addresses your apps 
 
 ## Known limitations
 
-- **Speed limits are unreliable.** They use Windows QoS policies, which only slow uploads.
-- **Limits for adapters and remote addresses are not enforced.**
+- **Speed limits only slow uploads.** They use Windows QoS policies. Limiting downloads needs a signed Windows driver.
 - **The "Blocked" total always shows 0,** because blocked traffic is not measured yet.
 - **A blocked domain is blocked by its addresses,** which are refreshed every five minutes. Other sites on the same addresses are blocked too, and other subdomains need their own entry.
 - **An updated app can connect for about a second** before its block is applied to the new version.

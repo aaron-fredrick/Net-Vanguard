@@ -23,7 +23,7 @@
             <Button Style="{StaticResource AccentButtonStyle}" Click="AddLimit_Click" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE710;" FontSize="14"/>
-                    <TextBlock Text="Add New Limit"/>
+                    <TextBlock Text="Add limit"/>
                 </StackPanel>
             </Button>
             <Button Click="Refresh_Click" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Refresh Rules">
@@ -32,6 +32,8 @@
                     <TextBlock Text="Refresh Rules" VerticalAlignment="Center" FontSize="12" Foreground="Gray"/>
                 </StackPanel>
             </Button>
+            <TextBlock Text="{x:Bind ViewModel.Problem, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasProblem, Mode=OneWay}" VerticalAlignment="Center"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Assertive"/>
         </StackPanel>
 
         <Grid Grid.Row="1">
@@ -102,8 +104,8 @@
                                         <TextBlock Text="{x:Bind ViewModel.DetailDataQuota, Mode=OneWay}" FontSize="16" Margin="0,4,0,0"/>
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="Speed limit" FontSize="12" Foreground="Gray"/>
-                                        <TextBlock Text="{x:Bind ViewModel.DetailThrottle, Mode=OneWay}" FontSize="16" Margin="0,4,0,0"/>
+                                        <TextBlock Text="Upload limit" FontSize="12" Foreground="Gray"/>
+                                        <TextBlock Text="{x:Bind ViewModel.DetailUploadLimit, Mode=OneWay}" FontSize="16" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -113,7 +115,7 @@
                     <Button Grid.Row="2" Foreground="White" Background="#C62828" HorizontalAlignment="Stretch" Padding="8" Click="DeleteLimit_Click">
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="14"/>
-                            <TextBlock Text="Destroy Limit Constraint" FontWeight="SemiBold"/>
+                            <TextBlock Text="Delete limit" FontWeight="SemiBold"/>
                         </StackPanel>
                     </Button>
                 </Grid>

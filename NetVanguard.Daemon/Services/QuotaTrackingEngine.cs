@@ -13,26 +13,22 @@ namespace NetVanguard.Daemon.Services
     {
         private readonly ITrafficAggregationService _trafficService;
         private readonly IFirewallManagerService _firewallManager;
-        private readonly IQosThrottlingService _qosThrottlingService;
         private readonly ILogger<QuotaTrackingEngine> _logger;
         private readonly ApplicationBlockService _applicationBlocks;
         // Blocked file to process name, which is what a quota is set for.
         private readonly Dictionary<string, string> _blockedPaths = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _pathsNotUnblocked = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<int> _unenforceableProcessIds = new();
-        private readonly HashSet<string> _enforcedThrottles = new();
 
         public QuotaTrackingEngine(
             ITrafficAggregationService trafficService, 
             IFirewallManagerService firewallManager,
             ApplicationBlockService applicationBlocks,
-            IQosThrottlingService qosThrottlingService,
             ILogger<QuotaTrackingEngine> logger)
         {
             _trafficService = trafficService;
             _firewallManager = firewallManager;
             _applicationBlocks = applicationBlocks;
-            _qosThrottlingService = qosThrottlingService;
             _logger = logger;
         }
 
@@ -91,25 +87,12 @@ namespace NetVanguard.Daemon.Services
 
             foreach (var app in e.Applications)
             {
-                // 1. Check Data Quota Blocks
                 if (app.DataQuotaBytes.HasValue)
                 {
                     if (app.QuotaUsedBytes >= app.DataQuotaBytes.Value && !_blockedPaths.ContainsKey(app.ExecutablePath))
                     {
                         BlockOutboundTraffic(app);
                     }
-                }
-
-                // 2. Check Static QoS Throttling Rules
-                if (app.ThrottleLimitBps.HasValue && !_enforcedThrottles.Contains(app.ProcessName))
-                {
-                    _qosThrottlingService.ApplyThrottleRule(app.ProcessName, app.ThrottleLimitBps.Value);
-                    _enforcedThrottles.Add(app.ProcessName);
-                }
-                else if (!app.ThrottleLimitBps.HasValue && _enforcedThrottles.Contains(app.ProcessName))
-                {
-                    _qosThrottlingService.RemoveThrottleRule(app.ProcessName);
-                    _enforcedThrottles.Remove(app.ProcessName);
                 }
             }
         }

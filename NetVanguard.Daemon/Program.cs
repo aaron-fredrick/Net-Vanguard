@@ -38,6 +38,7 @@ builder.Services.AddSingleton<IStatisticsService>(_ => new SqliteStatisticsServi
 builder.Services.AddSingleton<ILimitStore>(_ => new SqliteLimitStore(databasePath));
 
 builder.Services.AddHostedService<QuotaTrackingEngine>();
+builder.Services.AddHostedService<UploadLimitEnforcer>();
 builder.Services.AddHostedService<UpdatedAppBlocker>();
 builder.Services.AddHostedService<BlockedDomainRefresher>();
 builder.Services.AddHostedService<Worker>();

@@ -38,7 +38,7 @@ public sealed class SqliteLimitStore : ILimitStore
                 TargetName = reader.GetString(1),
                 DataQuotaBytes = reader.IsDBNull(2) ? null : reader.GetInt64(2),
                 QuotaUsedBytes = reader.GetInt64(3),
-                ThrottleLimitBps = reader.IsDBNull(4) ? null : reader.GetInt64(4)
+                UploadLimitBytesPerSecond = reader.IsDBNull(4) ? null : reader.GetInt64(4)
             });
         }
         return limits;
@@ -50,7 +50,7 @@ public sealed class SqliteLimitStore : ILimitStore
         ("$name", limit.TargetName),
         ("$quota", limit.DataQuotaBytes),
         ("$used", limit.QuotaUsedBytes),
-        ("$throttle", limit.ThrottleLimitBps));
+        ("$throttle", limit.UploadLimitBytesPerSecond));
 
     public void Delete(LimitTargetType type, string targetName) => Execute(
         "DELETE FROM Limits WHERE TargetType = $type AND TargetName = $name",

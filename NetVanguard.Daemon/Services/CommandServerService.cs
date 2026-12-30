@@ -129,15 +129,16 @@ namespace NetVanguard.Daemon.Services
                         var limitCmd = JsonSerializer.Deserialize<SetLimitPayload>(request.Payload);
                         if (limitCmd != null) 
                         {
+                            if (limitCmd.TargetType != LimitTargetType.Process) throw new ArgumentException("Only apps can have limits.");
                             _trafficAggregationService.SetLimit(new TrafficLimitConfiguration 
                             { 
                                 TargetType = limitCmd.TargetType, 
                                 TargetName = limitCmd.TargetName, 
                                 DataQuotaBytes = limitCmd.DataQuotaBytes, 
-                                ThrottleLimitBps = limitCmd.ThrottleLimitBps 
+                                UploadLimitBytesPerSecond = limitCmd.UploadLimitBytesPerSecond 
                             });
-                            _logger.LogInformation("Set {TargetType} limit for {TargetName}: quota {QuotaBytes} bytes, throttle {ThrottleBytesPerSecond} bytes/s.",
-                                limitCmd.TargetType, limitCmd.TargetName, limitCmd.DataQuotaBytes, limitCmd.ThrottleLimitBps);
+                            _logger.LogInformation("Set {TargetType} limit for {TargetName}: quota {QuotaBytes} bytes, upload {UploadBytesPerSecond} bytes/s.",
+                                limitCmd.TargetType, limitCmd.TargetName, limitCmd.DataQuotaBytes, limitCmd.UploadLimitBytesPerSecond);
                         }
                         break;
                         
@@ -217,7 +218,7 @@ namespace NetVanguard.Daemon.Services
             public NetVanguard.Core.Models.LimitTargetType TargetType { get; set; }
             public string TargetName { get; set; } = string.Empty;
             public long? DataQuotaBytes { get; set; }
-            public long? ThrottleLimitBps { get; set; }
+            public long? UploadLimitBytesPerSecond { get; set; }
         }
         
         public class DeleteLimitPayload
