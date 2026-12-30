@@ -43,7 +43,13 @@ namespace NetVanguard.Core.Models
     public partial class NetworkApplication : TrafficCounters
     {
         public int ProcessId { get; set; }
-        
+
+        /// <summary>Null when unknown. Needed with the number, because Windows reuses the numbers of closed processes.</summary>
+        public DateTime? ProcessStartTime { get; set; }
+
+        public bool IsSameProcess(NetworkApplication other) =>
+            ProcessId == other.ProcessId && ProcessStartTime == other.ProcessStartTime;
+
         private string _processName = string.Empty;
         public string ProcessName
         {
@@ -65,13 +71,6 @@ namespace NetVanguard.Core.Models
         {
             get => _isWindowsService;
             set => SetProperty(ref _isWindowsService, value);
-        }
-        
-        private DateTime _lastSeen = DateTime.Now;
-        public DateTime LastSeen
-        {
-            get => _lastSeen;
-            set => SetProperty(ref _lastSeen, value);
         }
 
         private long? _dataQuotaBytes;
