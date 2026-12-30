@@ -98,7 +98,7 @@ public sealed class LimitPersistenceTests : IDisposable
     private TrafficAggregationService Start()
     {
         var mapper = new Mock<IProcessMapperService>();
-        mapper.Setup(m => m.GetOrResolveApplication(It.IsAny<int>())).Returns((int pid) => new NetworkApplication { ProcessId = pid, ProcessName = "chrome" });
+        mapper.Setup(m => m.ResolveApplication(It.IsAny<int>())).Returns((int pid) => new NetworkApplication { ProcessId = pid, ProcessName = "chrome" });
         var service = new TrafficAggregationService(_capture.Object, mapper.Object, Mock.Of<IStatisticsService>(),
             new SqliteLimitStore(Path.Combine(_folder, "limits.db")), NullLogger<TrafficAggregationService>.Instance, TimeProvider.System);
         service.OnTrafficUpdated += (_, update) => _lastUpdate = update;

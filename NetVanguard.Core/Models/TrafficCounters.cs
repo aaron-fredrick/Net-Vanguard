@@ -33,12 +33,21 @@ namespace NetVanguard.Core.Models
             set => SetProperty(ref _downloadBytesPerSecond, value);
         }
 
+        private DateTime _lastSeen;
+        /// <summary>When it last had traffic, in local time.</summary>
+        public DateTime LastSeen
+        {
+            get => _lastSeen;
+            set => SetProperty(ref _lastSeen, value);
+        }
+
         public void CopyTrafficFrom(TrafficCounters source)
         {
             BytesSent = source.BytesSent;
             BytesReceived = source.BytesReceived;
             UploadBytesPerSecond = source.UploadBytesPerSecond;
             DownloadBytesPerSecond = source.DownloadBytesPerSecond;
+            LastSeen = source.LastSeen;
         }
     }
 }

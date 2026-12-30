@@ -8,6 +8,10 @@ namespace NetVanguard.Core.Services
 {
     public class TrafficAggregationService : ITrafficAggregationService, IDisposable
     {
+        // Long enough that a pause does not restart the totals shown, short enough that memory use stays level.
+        private static readonly TimeSpan InactiveTimeout = TimeSpan.FromHours(1);
+        private const int MaxTrackedDomains = 1000;
+
         private readonly IEtwMonitorService _etwMonitor;
         private readonly IProcessMapperService _processMapper;
         private readonly ConcurrentQueue<NetworkTrafficEventArgs> _trafficBuffer = new();
@@ -242,15 +246,15 @@ namespace NetVanguard.Core.Services
             var intervalBytes = new Dictionary<TrafficCounters, (long Sent, long Received)>();
             var appDeltas = new Dictionary<string, (long Sent, long Received)>();
             var domainDeltas = new Dictionary<string, (long Sent, long Recv)>();
+            var checkedProcessIds = new HashSet<int>();
+            var localTime = _timeProvider.GetLocalNow().LocalDateTime;
 
             while (_trafficBuffer.TryDequeue(out var trafficEvent))
             {
                 hasUpdates = true;
 
                 // 1. Process Aggregation
-                var app = _trackedApplications.GetOrAdd(
-                    trafficEvent.ProcessId,
-                    _processMapper.GetOrResolveApplication);
+                var app = GetApplication(trafficEvent.ProcessId, checkedProcessIds);
 
                 long size = trafficEvent.Size;
 
@@ -268,10 +272,10 @@ namespace NetVanguard.Core.Services
                         sent += size;
                     }
                     intervalBytes[counters] = (sent, received);
+                    counters.LastSeen = localTime;
                 }
 
                 Count(app);
-                app.LastSeen = DateTime.Now;
                 if (trafficEvent.IsReceive) totalReceived += size;
                 else totalSent += size;
 
@@ -322,6 +326,7 @@ namespace NetVanguard.Core.Services
                 }
             }
 
+            ForgetInactive(localTime);
             AddQuotaUsage(appDeltas);
 
             if (hasUpdates)
@@ -374,6 +379,46 @@ namespace NetVanguard.Core.Services
 
             SaveQuotaUsage();
             if (hasUpdates) _statsService.Save();
+        }
+
+        /// <summary>
+        /// Finds the app behind a process number. A tracked number is checked once per update, so that a new process
+        /// is never counted as the closed one that had its number before.
+        /// </summary>
+        private NetworkApplication GetApplication(int processId, HashSet<int> checkedProcessIds)
+        {
+            bool isFirstCheck = checkedProcessIds.Add(processId);
+            if (_trackedApplications.TryGetValue(processId, out var tracked))
+            {
+                if (!isFirstCheck || !_processMapper.HasEnded(tracked)) return tracked;
+
+                var successor = _processMapper.ResolveApplication(processId);
+                if (successor.ProcessStartTime == null) return tracked; // The last traffic of a process that just closed.
+                return _trackedApplications[processId] = successor;
+            }
+
+            return _trackedApplications[processId] = _processMapper.ResolveApplication(processId);
+        }
+
+        /// <summary>Lifetime totals are kept by the statistics service, so only the totals of this session are dropped.</summary>
+        private void ForgetInactive(DateTime localTime)
+        {
+            var oldest = localTime - InactiveTimeout;
+
+            foreach (var (processId, app) in _trackedApplications)
+                if (app.LastSeen < oldest && _processMapper.HasEnded(app)) _trackedApplications.TryRemove(processId, out _);
+
+            var forgotten = _trackedDomains.Values
+                .OrderByDescending(domain => domain.LastSeen)
+                .Where((domain, position) => position >= MaxTrackedDomains || domain.LastSeen < oldest)
+                .ToList();
+            if (forgotten.Count == 0) return;
+
+            foreach (var domain in forgotten) _trackedDomains.TryRemove(domain.RemoteIp, out _);
+
+            var forgottenNames = forgotten.SelectMany(domain => new[] { domain.DomainName, domain.RemoteIp }).ToHashSet();
+            foreach (var app in _trackedApplications.Values)
+                app.ConnectedDomains = app.ConnectedDomains.Where(name => !forgottenNames.Contains(name)).ToList();
         }
 
         private static long GetSpeed(long bytes, double elapsedSeconds) =>
