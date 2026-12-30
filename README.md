@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/codeql.yml/badge.svg)](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/codeql.yml)
-[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE.md)
 
 </div>
 
@@ -96,7 +96,7 @@ Found a security problem? Please [report it privately](SECURITY.md) instead of o
 
 ## License
 
-Net-Vanguard is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, change and share it for any noncommercial purpose, including personal use. Commercial use needs separate permission from the author.
+Net-Vanguard is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use, change and share it for any noncommercial purpose, including personal use. Commercial use needs separate permission from the author.
 
 Bundled components have their own licenses, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
