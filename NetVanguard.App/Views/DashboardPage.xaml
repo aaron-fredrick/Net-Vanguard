@@ -305,8 +305,8 @@
                                                         <TextBlock Text="{x:Bind ViewModel.AppDetailQuota, Mode=OneWay}" FontSize="12"/>
                                                     </StackPanel>
                                                     <StackPanel>
-                                                        <TextBlock Text="Throttle" FontSize="10" Foreground="Gray"/>
-                                                        <TextBlock Text="{x:Bind ViewModel.AppDetailThrottle, Mode=OneWay}" FontSize="12"/>
+                                                        <TextBlock Text="Upload limit" FontSize="10" Foreground="Gray"/>
+                                                        <TextBlock Text="{x:Bind ViewModel.AppDetailUploadLimit, Mode=OneWay}" FontSize="12"/>
                                                     </StackPanel>
                                                 </StackPanel>
                                             </StackPanel>

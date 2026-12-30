@@ -91,13 +91,24 @@ namespace NetVanguard.App.Services
         public async Task<string?> SetSiteBlockedAsync(string site, bool blocked) =>
             DescribeProblem(await SendWithTimeoutAsync(CommandType.SetEndpointBlocked, JsonSerializer.Serialize(new EndpointBlockRequest(site, blocked))));
 
+        public async Task<(IReadOnlyList<TrafficLimitConfiguration>? Limits, string? Problem)> GetLimitsAsync()
+        {
+            var response = await SendWithTimeoutAsync(CommandType.GetLimits, string.Empty);
+            return response is { Success: true, Payload: { } payload }
+                ? (JsonSerializer.Deserialize<List<TrafficLimitConfiguration>>(payload), null)
+                : (null, DescribeProblem(response));
+        }
+
+        public async Task<string?> DeleteLimitAsync(LimitTargetType type, string targetName) =>
+            DescribeProblem(await SendWithTimeoutAsync(CommandType.DeleteLimit, JsonSerializer.Serialize(new { TargetType = type, TargetName = targetName })));
+
         public async Task<string?> SetProcessLimitAsync(string processName, long? quotaBytes, long? bytesPerSecond) =>
             DescribeProblem(await SendWithTimeoutAsync(CommandType.SetLimit, JsonSerializer.Serialize(new TrafficLimitConfiguration
             {
                 TargetType = LimitTargetType.Process,
                 TargetName = processName,
                 DataQuotaBytes = quotaBytes,
-                ThrottleLimitBps = bytesPerSecond
+                UploadLimitBytesPerSecond = bytesPerSecond
             })));
 
         private async Task<CommandResponse?> SendWithTimeoutAsync(CommandType command, string payload)

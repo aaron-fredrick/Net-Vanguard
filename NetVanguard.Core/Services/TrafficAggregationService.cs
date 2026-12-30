@@ -106,7 +106,7 @@ namespace NetVanguard.Core.Services
                     TargetType = config.TargetType,
                     TargetName = NormalizeTargetName(config.TargetType, config.TargetName),
                     DataQuotaBytes = config.DataQuotaBytes,
-                    ThrottleLimitBps = config.ThrottleLimitBps
+                    UploadLimitBytesPerSecond = config.UploadLimitBytesPerSecond
                 };
                 var key = GetLimitKey(limit.TargetType, limit.TargetName);
 
@@ -174,7 +174,7 @@ namespace NetVanguard.Core.Services
                 var limit = FindProcessLimit(application.ProcessName);
                 application.DataQuotaBytes = limit?.DataQuotaBytes;
                 application.QuotaUsedBytes = limit?.QuotaUsedBytes ?? 0;
-                application.ThrottleLimitBps = limit?.ThrottleLimitBps;
+                application.UploadLimitBytesPerSecond = limit?.UploadLimitBytesPerSecond;
             }
         }
 

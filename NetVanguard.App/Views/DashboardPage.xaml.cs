@@ -20,11 +20,11 @@ namespace NetVanguard.App.Views
         {
             if (ViewModel.SelectedApplication is not { } app) return;
 
-            var limits = new LimitInputs(app.DataQuotaBytes, app.ThrottleLimitBps);
+            var limits = new LimitInputs(app.DataQuotaBytes, app.UploadLimitBytesPerSecond);
             var content = new StackPanel { Spacing = 12 };
             content.Children.Add(new TextBlock { Text = $"Target: {app.ProcessName}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
             content.Children.Add(limits.Quota);
-            content.Children.Add(limits.Speed);
+            content.Children.Add(limits.UploadSpeed);
 
             var dialog = new ContentDialog
             {
@@ -38,7 +38,7 @@ namespace NetVanguard.App.Views
             };
 
             if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-                await ViewModel.Actions.SetLimitsAsync(app.ProcessName, limits.QuotaBytes, limits.BytesPerSecond);
+                await ViewModel.Actions.SetLimitsAsync(app.ProcessName, limits.QuotaBytes, limits.UploadBytesPerSecond);
         }
 
         private async void ToggleBlock_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
