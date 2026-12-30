@@ -5,6 +5,9 @@ using NetVanguard.Core.Logging;
 
 namespace NetVanguard.Tests
 {
+    // Runs alone: the log is written by a worker thread, and tests that wait for PowerShell can keep every one of them busy.
+    [CollectionDefinition(nameof(OtlpFileLoggingTests), DisableParallelization = true)]
+    [Collection(nameof(OtlpFileLoggingTests))]
     public sealed class OtlpFileLoggingTests : IDisposable
     {
         private readonly string _directory = Path.Combine(Path.GetTempPath(), "nv-log-tests-" + Guid.NewGuid());
