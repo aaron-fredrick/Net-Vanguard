@@ -42,7 +42,7 @@ jobs:
       - name: Turn on Windows Firewall
         run: Set-NetFirewallProfile -All -Enabled True
 
-      - name: Check that the service starts, records traffic, and blocks apps and sites
+      - name: Check that the service starts, records traffic, blocks apps and sites, and limits uploads
         run: ./scripts/Test-ServiceStart.ps1 -Path NetVanguard.Daemon/bin/Release/net8.0/NetVanguard.Daemon.exe
 
       - name: Keep the test results

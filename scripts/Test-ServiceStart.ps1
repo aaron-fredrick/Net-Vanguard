@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Starts the built service, checks that it answers, records traffic, and blocks an app and a site, then asks it to stop.
+Starts the built service, checks that it answers, records traffic, and blocks an app and a site, and limits an upload, then asks it to stop.
 .DESCRIPTION
 Unit tests never run the service itself, so they cannot notice a package that stops it from starting.
 Recording and blocking need administrator rights. Without them, those parts are skipped with a warning.
@@ -16,6 +16,7 @@ $startLimitSeconds = 30
 $trafficLimitSeconds = 60
 $blockLimitSeconds = 90
 $stopLimitSeconds = 15
+$limitChangeSeconds = 10
 $commands = @{ SetLimit = 4; GetLimits = 5; DeleteLimit = 6; Shutdown = 7; SetApplicationBlocked = 8; SetEndpointBlocked = 10 } # The CommandType values
 $testSite = 'https://github.com'
 $blockedDomain = 'example.com'
@@ -32,6 +33,8 @@ $logs = Join-Path $folder 'logs'
 $errors = Join-Path $folder 'errors.txt'
 $testApp = Join-Path $folder 'nv-check.exe'
 $siteRulePrefix = 'Net-Vanguard: Site block '
+$uploadSite = 'https://speed.cloudflare.com/__up' # Made for speed tests
+$uploadLimit = 100000 # Bytes per second
 $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
 New-Item $folder -ItemType Directory | Out-Null
 
@@ -98,6 +101,31 @@ function Test-Block {
     Write-Host 'The service blocked an app that used up its quota, and unblocked it when the quota was deleted.'
 }
 
+function Measure-Upload {
+    # Stopped after a while, because the average speed so far is enough.
+    $speed = & $testApp --silent --output NUL --max-time 12 --header 'Expect:' --data-binary "@$folder\upload.bin" --write-out '%{speed_upload}' $uploadSite
+    [double]::Parse($speed, [cultureinfo]::InvariantCulture)
+}
+
+function Test-UploadLimit {
+    [IO.File]::WriteAllBytes("$folder\upload.bin", [byte[]]::new(4000000))
+    $process = 0 # The LimitTargetType value
+    $before = Measure-Upload
+    if ($before -lt $uploadLimit * 3) { throw "This connection uploads only $before bytes/s, too slow to check a limit." }
+
+    Send-Command SetLimit @{ TargetType = $process; TargetName = 'nv-check'; UploadLimitBytesPerSecond = $uploadLimit }
+    Start-Sleep $limitChangeSeconds
+    $limited = Measure-Upload
+    # Windows accepts some data ahead of sending it, so the first seconds look faster.
+    if ($limited -gt $uploadLimit * 1.5 -or $limited -lt $uploadLimit * 0.5) { throw "An upload limited to $uploadLimit bytes/s ran at $limited bytes/s." }
+
+    Send-Command DeleteLimit @{ TargetType = $process; TargetName = 'nv-check' }
+    Start-Sleep $limitChangeSeconds
+    $after = Measure-Upload
+    if ($after -lt $uploadLimit * 3) { throw "Uploads still ran at only $after bytes/s after the limit was deleted." }
+    Write-Host "The service limited an upload to $uploadLimit bytes/s: $before before, $limited limited, $after after."
+}
+
 function Test-SiteBlock([string]$Target, [string]$Site) {
     Wait-Online $true "$Site could not be reached before it was blocked." $Site
 
@@ -141,6 +169,7 @@ try {
         }
         Write-Host "The service recorded $bytes received bytes."
         Test-Block
+        Test-UploadLimit
         Test-SiteBlock $blockedDomain "https://$blockedDomain"
         Test-SiteBlock $blockedAddress "https://$blockedAddress"
     }

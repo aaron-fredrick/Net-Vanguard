@@ -23,6 +23,12 @@ namespace NetVanguard.App.Services
         /// <summary>Returns why the change failed, or null once Windows has applied it.</summary>
         Task<string?> SetSiteBlockedAsync(string site, bool blocked);
 
+        /// <summary>The saved limits, or null and the reason when they are not known.</summary>
+        Task<(IReadOnlyList<TrafficLimitConfiguration>? Limits, string? Problem)> GetLimitsAsync();
+
+        /// <summary>Returns why the limit was not deleted, or null once it is.</summary>
+        Task<string?> DeleteLimitAsync(LimitTargetType type, string targetName);
+
         /// <summary>Returns why the limit was not saved, or null when it was. A null limit means none.</summary>
         Task<string?> SetProcessLimitAsync(string processName, long? quotaBytes, long? bytesPerSecond);
 

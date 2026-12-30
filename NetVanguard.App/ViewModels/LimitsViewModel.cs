@@ -1,141 +1,69 @@
-using System;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.Text.Json;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using NetVanguard.App.Helpers;
-using NetVanguard.Core.Infrastructure;
+using NetVanguard.App.Services;
 using NetVanguard.Core.Models;
 
 namespace NetVanguard.App.ViewModels
 {
     public partial class LimitsViewModel : ObservableObject
     {
+        private readonly ICommandClientService _commands = new CommandClientService();
+
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsDetailPaneVisible))]
-        [NotifyPropertyChangedFor(nameof(IsDetailPaneHidden))]
         [NotifyPropertyChangedFor(nameof(DetailTargetName))]
         [NotifyPropertyChangedFor(nameof(DetailTargetType))]
         [NotifyPropertyChangedFor(nameof(DetailTotalBytesBlocked))]
         [NotifyPropertyChangedFor(nameof(DetailDataQuota))]
-        [NotifyPropertyChangedFor(nameof(DetailThrottle))]
+        [NotifyPropertyChangedFor(nameof(DetailUploadLimit))]
         [NotifyPropertyChangedFor(nameof(DetailEnforcementProblem))]
         [NotifyPropertyChangedFor(nameof(HasEnforcementProblem))]
         public partial TrafficLimitConfiguration? SelectedLimit { get; set; }
 
+        /// <summary>Why the last action failed, or empty.</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasProblem))]
+        public partial string Problem { get; private set; } = string.Empty;
+
+        public bool HasProblem => Problem.Length > 0;
+
         public bool IsDetailPaneVisible => SelectedLimit != null;
-        public bool IsDetailPaneHidden => SelectedLimit == null;
 
         public string DetailTargetName => SelectedLimit?.TargetName ?? string.Empty;
         public string DetailTargetType => SelectedLimit?.TargetType.ToString() ?? string.Empty;
         public string DetailTotalBytesBlocked => SelectedLimit != null ? UnitFormat.Size(SelectedLimit.TotalBytesBlocked) : "0 B";
         public string DetailDataQuota => SelectedLimit is { DataQuotaBytes: { } quota } limit ? UnitFormat.QuotaUsage(limit.QuotaUsedBytes, quota) : "No Quota";
-        public string DetailThrottle => SelectedLimit?.ThrottleLimitBps != null ? UnitFormat.Speed(SelectedLimit.ThrottleLimitBps.Value) : "Unrestricted";
+        public string DetailUploadLimit => SelectedLimit?.UploadLimitBytesPerSecond is { } limit ? UnitFormat.Speed(limit) : "No limit";
 
         public string DetailEnforcementProblem => SelectedLimit?.EnforcementProblem ?? string.Empty;
         public bool HasEnforcementProblem => SelectedLimit?.EnforcementProblem != null;
 
         public ObservableCollection<TrafficLimitConfiguration> ActiveLimits { get; } = new();
 
-        public LimitsViewModel()
+        public async Task LoadAsync()
         {
-            FetchLimitsCommand(); // Load immediately
+            var (limits, problem) = await _commands.GetLimitsAsync();
+            Problem = problem ?? string.Empty;
+            if (limits == null) return; // Keep the last known list rather than suggest that there are no limits.
+
+            ActiveLimits.Clear();
+            foreach (var limit in limits) ActiveLimits.Add(limit);
         }
 
-        public async void TransmitSetLimitCommand(LimitTargetType type, string targetName, long? quotaBytes, long? throttleBps)
+        public async Task SetProcessLimitAsync(string processName, long? quotaBytes, long? uploadBytesPerSecond) =>
+            await ShowResultAsync(await _commands.SetProcessLimitAsync(processName, quotaBytes, uploadBytesPerSecond));
+
+        public async Task DeleteSelectedAsync()
         {
-            try
-            {
-                var payload = new 
-                { 
-                    TargetType = type,
-                    TargetName = targetName, 
-                    DataQuotaBytes = quotaBytes, 
-                    ThrottleLimitBps = throttleBps 
-                };
-
-                var cmd = new CommandMessage
-                {
-                    Command = CommandType.SetLimit,
-                    Payload = JsonSerializer.Serialize(payload)
-                };
-
-                await sendCommand(cmd);
-                await Task.Delay(200); // Give Daemon time to process
-                FetchLimitsCommand(); // Refresh local array
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Error sending SetLimit: {ex}");
-            }
+            if (SelectedLimit is not { } limit) return;
+            await ShowResultAsync(await _commands.DeleteLimitAsync(limit.TargetType, limit.TargetName));
         }
 
-        public async void TransmitDeleteLimitCommand(LimitTargetType type, string targetName)
+        private async Task ShowResultAsync(string? problem)
         {
-            try
-            {
-                var payload = new { TargetType = type, TargetName = targetName };
-                var cmd = new CommandMessage { Command = CommandType.DeleteLimit, Payload = JsonSerializer.Serialize(payload) };
-                await sendCommand(cmd);
-                
-                // Clear selection cleanly
-                SelectedLimit = null;
-                
-                await Task.Delay(200);
-                FetchLimitsCommand();
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Error sending DeleteLimit: {ex}");
-            }
-        }
-
-        public async void FetchLimitsCommand()
-        {
-            try
-            {
-                var cmd = new CommandMessage { Command = CommandType.GetLimits };
-                var jsonResponse = await sendCommand(cmd);
-
-                if (!string.IsNullOrWhiteSpace(jsonResponse))
-                {
-                    var response = JsonSerializer.Deserialize<CommandResponse>(jsonResponse);
-                    if (response != null && response.Success && !string.IsNullOrWhiteSpace(response.Payload))
-                    {
-                        var limitsList = JsonSerializer.Deserialize<TrafficLimitConfiguration[]>(response.Payload);
-                        if (limitsList != null)
-                        {
-                            NetVanguard.App.App.Current.MainWindow?.DispatcherQueue.TryEnqueue(() =>
-                            {
-                                ActiveLimits.Clear();
-                                foreach (var limit in limitsList)
-                                {
-                                    ActiveLimits.Add(limit);
-                                }
-                            });
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Error fetching limits: {ex}");
-            }
-        }
-
-        private async Task<string> sendCommand(CommandMessage cmd)
-        {
-            using var pipeClient = new System.IO.Pipes.NamedPipeClientStream(
-                ".", PipeConstants.CommandPipeName, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
-
-            await pipeClient.ConnectAsync(3000);
-            
-            using var writer = new System.IO.StreamWriter(pipeClient) { AutoFlush = true };
-            await writer.WriteLineAsync(JsonSerializer.Serialize(cmd));
-
-            using var reader = new System.IO.StreamReader(pipeClient);
-            return await reader.ReadLineAsync() ?? string.Empty;
+            if (problem == null) await LoadAsync();
+            else Problem = problem;
         }
     }
 }

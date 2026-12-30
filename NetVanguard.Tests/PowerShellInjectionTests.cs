@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NetVanguard.Daemon.Services;
 
@@ -36,7 +35,7 @@ public class PowerShellInjectionTests
         var hostile = CallsFor(name);
 
         Assert.Equal(ordinary.Select(call => call.Script), hostile.Select(call => call.Script));
-        Assert.All(hostile, call => Assert.Equal("NV_Throttle_" + name, call.PolicyName));
+        Assert.All(hostile, call => Assert.Matches("^NV_Throttle_[0-9A-F]{16}$", call.PolicyName));
     }
 
     [Fact]
@@ -64,9 +63,9 @@ public class PowerShellInjectionTests
             .Callback((string script, IReadOnlyDictionary<string, string> values) => calls.Add((script, values["NV_POLICY"])))
             .Returns(string.Empty);
 
-        var throttling = new QosThrottlingService(powerShell.Object, NullLogger<QosThrottlingService>.Instance);
-        throttling.ApplyThrottleRule(name, 1000);
-        throttling.RemoveThrottleRule(name);
+        var throttling = new QosThrottlingService(powerShell.Object);
+        throttling.ApplyUploadLimit(name, 1000);
+        throttling.RemoveUploadLimit(name);
         Assert.Equal(2, calls.Count);
         return calls;
     }

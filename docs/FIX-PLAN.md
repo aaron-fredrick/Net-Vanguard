@@ -74,28 +74,21 @@ Work can start with the recommended choice. Each decision must be settled before
   - Move the command payloads into `NetVanguard.Core` and use them on both sides.
   - Route everything through `CommandClientService`; delete the pipe code in `MainViewModel` and `LimitsViewModel`.
   - Identify apps by full path (D1), chosen from running apps or a file picker.
-  - Rename `ThrottleLimitBps` to `UploadLimitBytesPerSecond`, so the unit is clear.
   - Reject unknown fields, empty targets, zero or negative values, and unsupported target types (D3).
 - **Standards:** PRIN (centralize rules), API (explicit contracts), NAME (units), ERR (validate IPC).
 - **Done when:** a limit set from either page appears in the daemon with the same values, and bad messages return a clear error.
 
 ### 1.3 Safe, working throttling
 - **Done:** app names and values reach PowerShell as data, never as script text. Only modules that come with Windows are loaded, a script that takes too long is stopped, and failures are logged with their reason.
-- **Problem:** bytes are sent as bits, and the app name lacks `.exe`.
-- **Change:**
-  - Convert to bits (×8) in one place, and match on the full path.
-  - Show a failed limit in the app, not only in the log.
-  - Build policy names that Windows accepts. It refuses characters such as `(` and `[`, which app names can contain.
-  - Re-apply when a limit's value changes; today only the first value is used.
-  - Remove leftover `NV_Throttle_*` policies on startup.
-  - Label it **upload limit**: Windows QoS policies only limit outbound traffic.
-- **Files:** `QosThrottlingService.cs`, `QuotaTrackingEngine.cs`, both limit dialogs.
+- **Done:** `UploadLimitEnforcer` applies each limit in bits, again when it changes, and removes it when it is deleted or the service stops. Refused limits are shown in the app. Labelled **upload limit**, because Windows QoS policies only limit outbound traffic.
+- **Left to change:** match on the full path (D1).
+- **Files:** `QosThrottlingService.cs`, `UploadLimitEnforcer.cs`, both limit dialogs.
 - **Standards:** ERR (injection, timeouts, no false success), UI-V (accurate labels).
 - **Done when:** a measured upload stays near its limit.
 
 ### 1.4 Quotas that survive and can be undone
 - **Done:** limits and quota usage are saved in SQLite. Usage is counted across all processes with the same name. Deleting or raising a quota lifts its block, also after a restart. Unblocking an app restarts its exceeded quota from zero.
-- **Left to change:** identify apps by path instead of name (D1). Compare saved speed limits with the QoS policies that actually exist.
+- **Left to change:** identify apps by path instead of name (D1).
 - **Depends on:** 1.1, 1.2, and D2.
 - **Standards:** PRIN (invariants in one place), TEST (boundaries), ERR (partial failure).
 - **Done when:** tests cover several processes sharing a quota, restart, exact-limit, delete and raise.

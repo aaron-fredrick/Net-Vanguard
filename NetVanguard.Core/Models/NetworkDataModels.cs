@@ -88,11 +88,11 @@ namespace NetVanguard.Core.Models
             set => SetProperty(ref _quotaUsedBytes, value);
         }
 
-        private long? _throttleLimitBps;
-        public long? ThrottleLimitBps
+        private long? _uploadLimitBytesPerSecond;
+        public long? UploadLimitBytesPerSecond
         {
-            get => _throttleLimitBps;
-            set => SetProperty(ref _throttleLimitBps, value);
+            get => _uploadLimitBytesPerSecond;
+            set => SetProperty(ref _uploadLimitBytesPerSecond, value);
         }
 
         private bool _isBlocked;
@@ -237,7 +237,7 @@ namespace NetVanguard.Core.Models
         public string TargetName { get; set; } = string.Empty;
         public long? DataQuotaBytes { get; set; }
         public long QuotaUsedBytes { get; set; }
-        public long? ThrottleLimitBps { get; set; }
+        public long? UploadLimitBytesPerSecond { get; set; }
 
         public bool IsQuotaExceeded => DataQuotaBytes is { } quota && QuotaUsedBytes >= quota;
 
