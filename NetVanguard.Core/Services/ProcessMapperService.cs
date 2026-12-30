@@ -40,7 +40,8 @@ namespace NetVanguard.Core.Services
             }
             catch (Win32Exception)
             {
-                return false; // It is running, but Windows protects its details.
+                // Something is running, but Windows hides its start time. It is another process if the time was readable before.
+                return application.ProcessStartTime != null;
             }
             catch (Exception ex) when (IsProcessUnavailable(ex))
             {

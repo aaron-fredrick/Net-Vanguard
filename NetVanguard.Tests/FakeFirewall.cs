@@ -7,6 +7,7 @@ internal sealed class FakeFirewall : IFirewallManagerService
 {
     public List<FirewallRuleModel> Rules { get; } = [];
     public FirewallDirection? FailWhenAdding { get; set; }
+    public FirewallDirection? FailWhenChanging { get; set; }
     public bool IgnoresChanges { get; set; }
 
     public IEnumerable<FirewallRuleModel> GetAllRules() => Rules;
@@ -19,7 +20,12 @@ internal sealed class FakeFirewall : IFirewallManagerService
 
     public void SetRuleEnabled(string ruleName, bool enabled) => Rules.Single(r => r.Name == ruleName).Enabled = enabled;
 
-    public void SetRuleRemoteAddresses(string ruleName, string remoteAddresses) => Rules.Single(r => r.Name == ruleName).RemoteAddresses = remoteAddresses;
+    public void SetRuleRemoteAddresses(string ruleName, string remoteAddresses)
+    {
+        var rule = Rules.Single(r => r.Name == ruleName);
+        if (rule.Direction == FailWhenChanging) throw new UnauthorizedAccessException();
+        rule.RemoteAddresses = remoteAddresses;
+    }
 
     public void DeleteRule(string ruleName) => Rules.RemoveAll(r => r.Name == ruleName);
 }

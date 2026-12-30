@@ -40,6 +40,29 @@ public sealed class TrackedTrafficTests : IDisposable
     }
 
     [Fact]
+    public void A_protected_process_does_not_inherit_the_closed_app_that_had_its_number()
+    {
+        _processes.Start(7, "game");
+        Capture(7, 600);
+        _processes.StartProtected(7);
+        Capture(7, 5000);
+        Capture(7, 50);
+
+        var app = Assert.Single(_lastUpdate.Applications);
+        Assert.Equal(("Unknown", 5050L), (app.ProcessName, app.BytesReceived));
+    }
+
+    [Fact]
+    public void A_process_whose_start_time_windows_hides_is_not_an_earlier_app()
+    {
+        const int windowsKernel = 4; // Its start time is hidden, at least without administrator rights.
+        var mapper = new ProcessMapperService();
+
+        Assert.True(mapper.HasEnded(new NetworkApplication { ProcessId = windowsKernel, ProcessStartTime = DateTime.UnixEpoch }));
+        Assert.False(mapper.HasEnded(mapper.ResolveApplication(windowsKernel)));
+    }
+
+    [Fact]
     public void The_last_traffic_of_a_closed_process_still_counts_as_its_own()
     {
         _processes.Start(7, "game");
@@ -164,10 +187,13 @@ public sealed class TrackedTrafficTests : IDisposable
 
     private sealed class FakeProcesses : IProcessMapperService
     {
-        private readonly Dictionary<int, (string Name, DateTime StartTime)> _running = new();
+        private readonly Dictionary<int, (string Name, DateTime? StartTime)> _running = new();
         private int _started;
 
         public void Start(int processId, string name) => _running[processId] = (name, DateTime.UnixEpoch.AddSeconds(++_started));
+
+        /// <summary>Starts a process that Windows hides the details of.</summary>
+        public void StartProtected(int processId) => _running[processId] = ("Unknown", null);
 
         public void Stop(int processId) => _running.Remove(processId);
 
