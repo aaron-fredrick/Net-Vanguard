@@ -2,16 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  # A newer commit replaces the run of an older one in a pull request, but never on main or in a release.
+  # A newer commit replaces the run of an older one in a pull request, but never on main, on dev or in a release.
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

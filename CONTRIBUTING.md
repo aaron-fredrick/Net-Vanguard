@@ -36,7 +36,7 @@ To build the same zip file as a release:
 ## Make a change
 
 1. For anything larger than a small fix, open an issue first so we can agree on the approach.
-2. Fork the repository and create a branch from `main`.
+2. Fork the repository and create a branch from `dev`. Open your pull request against `dev` too. Once `dev` has proven itself, it is merged into `main`, which releases are made from.
 3. Keep the pull request to one topic, and leave unrelated code alone.
 4. Add a test that fails without your change. If that is not possible, explain why in the pull request.
 5. Update the documentation when behaviour changes.
