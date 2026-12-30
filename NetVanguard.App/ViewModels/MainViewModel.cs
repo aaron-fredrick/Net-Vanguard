@@ -157,9 +157,9 @@ namespace NetVanguard.App.ViewModels
             ? UnitFormat.QuotaUsage(app.QuotaUsedBytes, quota)
             : "Unlimited";
             
-        public string AppDetailThrottle => SelectedApplication?.ThrottleLimitBps.HasValue == true 
-            ? UnitFormat.Speed(SelectedApplication.ThrottleLimitBps.Value) 
-            : "Full Speed";
+        public string AppDetailUploadLimit => SelectedApplication?.UploadLimitBytesPerSecond.HasValue == true 
+            ? UnitFormat.Speed(SelectedApplication.UploadLimitBytesPerSecond.Value) 
+            : "No limit";
 
         public string AppLifeTotal => SelectedApplication == null ? UnitFormat.Size(0) 
             : $"↓ {UnitFormat.Size(SelectedApplication.LifetimeTotalBytesReceived)}  ↑ {UnitFormat.Size(SelectedApplication.LifetimeTotalBytesSent)}";
@@ -383,7 +383,7 @@ namespace NetVanguard.App.ViewModels
                 target.ConnectedDomains = source.ConnectedDomains;
                 target.DataQuotaBytes = source.DataQuotaBytes;
                 target.QuotaUsedBytes = source.QuotaUsedBytes;
-                target.ThrottleLimitBps = source.ThrottleLimitBps;
+                target.UploadLimitBytesPerSecond = source.UploadLimitBytesPerSecond;
                 target.LifetimeTotalBytesSent = source.LifetimeTotalBytesSent;
                 target.LifetimeTotalBytesReceived = source.LifetimeTotalBytesReceived;
                 target.LifetimeMaxBytesSent = source.LifetimeMaxBytesSent;
@@ -454,7 +454,7 @@ namespace NetVanguard.App.ViewModels
         {
             string[] properties =
             [
-                nameof(SelectedApplication), nameof(AppDetailQuota), nameof(AppDetailThrottle),
+                nameof(SelectedApplication), nameof(AppDetailQuota), nameof(AppDetailUploadLimit),
                 nameof(AppLifeTotal), nameof(AppLifePeak), nameof(AppLifeBlocked), nameof(AppDetailDomains),
                 nameof(SelectedDomain), nameof(AddressBlockButtonText), nameof(DomainDetailName), nameof(DomainLifeTotal), nameof(DomainLifePeak),
                 nameof(DomainLifeBlocked), nameof(DomainDetailApps), nameof(DomainDetailDns)

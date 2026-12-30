@@ -60,7 +60,7 @@
                                Foreground="{ThemeResource SystemFillColorCriticalBrush}" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
                     <ToggleSwitch Header="Keep running in the system tray when I close the window"
                                   IsOn="{x:Bind ViewModel.KeepRunningInTray, Mode=TwoWay}"/>
-                    <TextBlock Text="When this is off, closing the window also stops monitoring, quotas and speed limits."
+                    <TextBlock Text="When this is off, closing the window also stops monitoring, quotas and upload limits."
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
                     <Button Content="Open logs folder" Command="{x:Bind ViewModel.OpenLogsCommand}"/>
                 </StackPanel>

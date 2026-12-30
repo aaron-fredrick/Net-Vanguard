@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml.Controls;
 using NetVanguard.App.Helpers;
 using NetVanguard.App.ViewModels;
-using NetVanguard.Core.Models;
 
 namespace NetVanguard.App.Views
 {
@@ -14,24 +13,23 @@ namespace NetVanguard.App.Views
             ViewModel = new LimitsViewModel();
             this.InitializeComponent();
             this.DataContext = ViewModel;
+            _ = ViewModel.LoadAsync();
         }
 
         private async void AddLimit_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            var cmbType = new ComboBox { Header = "Target Type", ItemsSource = System.Enum.GetValues(typeof(LimitTargetType)), SelectedIndex = 0, HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch };
-            var txtName = new TextBox { Header = "Target Identifier", PlaceholderText = "e.g. chrome.exe or youtube.com" };
+            var txtName = new TextBox { Header = "App", PlaceholderText = "chrome.exe" };
             var limits = new LimitInputs();
 
             var panel = new StackPanel { Spacing = 12 };
-            panel.Children.Add(cmbType);
             panel.Children.Add(txtName);
             panel.Children.Add(limits.Quota);
-            panel.Children.Add(limits.Speed);
+            panel.Children.Add(limits.UploadSpeed);
 
             var dialog = new ContentDialog
             {
-                Title = "Deploy New Constraint",
-                PrimaryButtonText = "Enforce",
+                Title = "Add limit",
+                PrimaryButtonText = "Save",
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Primary,
                 Content = panel,
@@ -42,22 +40,18 @@ namespace NetVanguard.App.Views
             var result = await dialog.ShowAsync();
             if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(txtName.Text))
             {
-                var targetType = (LimitTargetType)cmbType.SelectedItem;
-                ViewModel.TransmitSetLimitCommand(targetType, txtName.Text.Trim(), limits.QuotaBytes, limits.BytesPerSecond);
+                await ViewModel.SetProcessLimitAsync(txtName.Text.Trim(), limits.QuotaBytes, limits.UploadBytesPerSecond);
             }
         }
 
-        private void Refresh_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        private async void Refresh_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            ViewModel.FetchLimitsCommand();
+            await ViewModel.LoadAsync();
         }
 
-        private void DeleteLimit_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        private async void DeleteLimit_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            if (ViewModel.SelectedLimit != null)
-            {
-                ViewModel.TransmitDeleteLimitCommand(ViewModel.SelectedLimit.TargetType, ViewModel.SelectedLimit.TargetName);
-            }
+            await ViewModel.DeleteSelectedAsync();
         }
     }
 }

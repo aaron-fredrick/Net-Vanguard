@@ -125,7 +125,7 @@ namespace NetVanguard.Tests
         private async Task StartEngineAsync()
         {
             _traffic.Setup(t => t.GetLimits()).Returns(() => _limits.ToList());
-            var engine = new QuotaTrackingEngine(_traffic.Object, _firewall.Object, new ApplicationBlockService(_firewall.Object), Mock.Of<IQosThrottlingService>(), NullLogger<QuotaTrackingEngine>.Instance);
+            var engine = new QuotaTrackingEngine(_traffic.Object, _firewall.Object, new ApplicationBlockService(_firewall.Object), NullLogger<QuotaTrackingEngine>.Instance);
             await engine.StartAsync(CancellationToken.None);
         }
 
