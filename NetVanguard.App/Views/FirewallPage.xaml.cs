@@ -8,13 +8,23 @@ namespace NetVanguard.App.Views
     public sealed partial class FirewallPage : Page
     {
         public FirewallViewModel ViewModel { get; }
+        public BlockedSitesViewModel BlockedSites { get; } = new();
 
         public FirewallPage()
         {
             ViewModel = new FirewallViewModel();
             this.InitializeComponent();
             this.DataContext = ViewModel;
+            _ = BlockedSites.LoadAsync();
         }
+
+        private async void BlockSite_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+        {
+            if (await BlockedSites.SetBlockedAsync(SiteInput.Text, true)) SiteInput.Text = string.Empty;
+        }
+
+        private async void UnblockSite_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) =>
+            await BlockedSites.SetBlockedAsync((string)((Button)sender).DataContext, false);
 
         private async void AddNewRule_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {

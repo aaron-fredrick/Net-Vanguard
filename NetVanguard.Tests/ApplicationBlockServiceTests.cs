@@ -144,23 +144,4 @@ public class ApplicationBlockServiceTests
         Assert.Throws<ArgumentException>(() => _blocks.IsBlocked(path));
         Assert.Empty(_firewall.Rules);
     }
-
-    private sealed class FakeFirewall : IFirewallManagerService
-    {
-        public List<FirewallRuleModel> Rules { get; } = [];
-        public FirewallDirection? FailWhenAdding { get; set; }
-        public bool IgnoresChanges { get; set; }
-
-        public IEnumerable<FirewallRuleModel> GetAllRules() => Rules;
-
-        public void AddRule(FirewallRuleModel rule)
-        {
-            if (rule.Direction == FailWhenAdding) throw new UnauthorizedAccessException();
-            if (!IgnoresChanges) Rules.Add(rule);
-        }
-
-        public void SetRuleEnabled(string ruleName, bool enabled) => Rules.Single(r => r.Name == ruleName).Enabled = enabled;
-
-        public void DeleteRule(string ruleName) => Rules.RemoveAll(r => r.Name == ruleName);
-    }
 }

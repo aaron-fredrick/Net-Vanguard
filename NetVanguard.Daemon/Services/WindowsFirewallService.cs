@@ -45,7 +45,8 @@ namespace NetVanguard.Daemon.Services
                             Enabled = rule.Enabled,
                             Protocol = rule.Protocol == 256 ? null : (int)rule.Protocol,
                             LocalPorts = rule.LocalPorts == "*" ? null : rule.LocalPorts,
-                            RemotePorts = rule.RemotePorts == "*" ? null : rule.RemotePorts
+                            RemotePorts = rule.RemotePorts == "*" ? null : rule.RemotePorts,
+                            RemoteAddresses = rule.RemoteAddresses == "*" ? null : rule.RemoteAddresses
                         };
                         results.Add(model);
                     }
@@ -89,6 +90,7 @@ namespace NetVanguard.Daemon.Services
                 if (rule.Protocol.HasValue) fwRule.Protocol = rule.Protocol.Value;
                 if (!string.IsNullOrEmpty(rule.LocalPorts)) fwRule.LocalPorts = rule.LocalPorts;
                 if (!string.IsNullOrEmpty(rule.RemotePorts)) fwRule.RemotePorts = rule.RemotePorts;
+                if (!string.IsNullOrEmpty(rule.RemoteAddresses)) fwRule.RemoteAddresses = rule.RemoteAddresses;
 
                 fwPolicy2.Rules.Add(fwRule);
             }
@@ -116,6 +118,25 @@ namespace NetVanguard.Daemon.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Could not change firewall rule {RuleName}.", ruleName);
+                throw;
+            }
+        }
+
+        public void SetRuleRemoteAddresses(string ruleName, string remoteAddresses)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(remoteAddresses);
+
+            try
+            {
+                Type typeFwPolicy2 = Type.GetTypeFromProgID(PROG_ID_FWPOLICY2);
+                if (typeFwPolicy2 == null) throw new InvalidOperationException("Windows Firewall is not available on this PC.");
+
+                dynamic fwPolicy2 = Activator.CreateInstance(typeFwPolicy2);
+                fwPolicy2.Rules.Item(ruleName).RemoteAddresses = remoteAddresses;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Could not change the addresses of firewall rule {RuleName}.", ruleName);
                 throw;
             }
         }
