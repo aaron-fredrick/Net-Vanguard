@@ -63,6 +63,9 @@ namespace NetVanguard.App.Views
             await actions.ToggleBlockAsync();
         }
 
+        private async void ToggleAddressBlock_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) =>
+            await ViewModel.BlockedSites.SetBlockedAsync(ViewModel.DomainDetailIp, !ViewModel.IsSelectedAddressBlocked);
+
         private void OpenFileLocation_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) => ViewModel.Actions.OpenFileLocation();
 
         private void Application_ItemClick(object sender, ItemClickEventArgs e) => ViewModel.SelectedApplication = (NetworkApplication)e.ClickedItem;

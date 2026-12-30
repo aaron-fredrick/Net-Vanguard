@@ -83,6 +83,30 @@
                 <ListView ItemsSource="{x:Bind ViewModel.OutboundRules, Mode=OneWay}" ItemTemplate="{StaticResource FirewallRuleTemplate}" SelectionMode="None" 
                           Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="10" />
             </PivotItem>
+            <PivotItem Header="Sites and addresses">
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12" Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="16">
+                    <TextBlock TextWrapping="Wrap" Foreground="Gray" FontSize="12"
+                               Text="Blocked for every app, in both directions. A domain is blocked by its current addresses, so other sites hosted on the same addresses are blocked too. Other subdomains need their own entry."/>
+                    <StackPanel Grid.Row="1" Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="SiteInput" Header="Domain or IP address" PlaceholderText="example.com or 203.0.113.0/24"/>
+                            <Button Grid.Column="1" Content="Block" Click="BlockSite_Click" IsEnabled="{x:Bind BlockedSites.CanChange, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Bottom"/>
+                        </Grid>
+                        <TextBlock Text="{x:Bind BlockedSites.Problem, Mode=OneWay}" Visibility="{x:Bind BlockedSites.HasProblem, Mode=OneWay}"
+                                   TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Assertive"/>
+                    </StackPanel>
+                    <ListView Grid.Row="2" ItemsSource="{x:Bind BlockedSites.Sites}" SelectionMode="None" AutomationProperties.Name="Blocked sites and addresses">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                                    <TextBlock Text="{x:Bind}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    <Button Grid.Column="1" Content="Unblock" Click="UnblockSite_Click"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </PivotItem>
         </Pivot>
     </Grid>
 </Page>

@@ -16,6 +16,7 @@ namespace NetVanguard.Daemon.Services
     {
         private readonly IFirewallManagerService _firewallService;
         private readonly ApplicationBlockService _applicationBlockService;
+        private readonly EndpointBlockService _endpointBlockService;
         private readonly ITrafficAggregationService _trafficAggregationService;
         private readonly IHostApplicationLifetime _applicationLifetime;
         private readonly ILogger<CommandServerService> _logger;
@@ -23,6 +24,7 @@ namespace NetVanguard.Daemon.Services
         public CommandServerService(
             IFirewallManagerService firewallService,
             ApplicationBlockService applicationBlockService,
+            EndpointBlockService endpointBlockService,
             ITrafficAggregationService trafficAggregationService,
             IHostApplicationLifetime applicationLifetime,
             ILogger<CommandServerService> logger)
@@ -30,6 +32,7 @@ namespace NetVanguard.Daemon.Services
             _applicationLifetime = applicationLifetime;
             _firewallService = firewallService;
             _applicationBlockService = applicationBlockService;
+            _endpointBlockService = endpointBlockService;
             _trafficAggregationService = trafficAggregationService;
             _logger = logger;
         }
@@ -167,6 +170,20 @@ namespace NetVanguard.Daemon.Services
                     case CommandType.IsApplicationBlocked:
                         if (string.IsNullOrWhiteSpace(request.Payload)) throw new ArgumentException("Payload is empty.");
                         response.Payload = JsonSerializer.Serialize(_applicationBlockService.IsBlocked(request.Payload));
+                        break;
+
+                    case CommandType.SetEndpointBlocked:
+                        if (string.IsNullOrWhiteSpace(request.Payload)) throw new ArgumentException("Payload is empty.");
+                        if (JsonSerializer.Deserialize<EndpointBlockRequest>(request.Payload) is { } endpoint)
+                        {
+                            var target = EndpointTarget.Parse(endpoint.Target);
+                            _endpointBlockService.SetBlocked(target, endpoint.Blocked);
+                            _logger.LogInformation("Set blocked to {Blocked} for {Endpoint}.", endpoint.Blocked, target.Name);
+                        }
+                        break;
+
+                    case CommandType.GetBlockedEndpoints:
+                        response.Payload = JsonSerializer.Serialize(_endpointBlockService.GetBlockedTargets());
                         break;
 
                     case CommandType.Shutdown:

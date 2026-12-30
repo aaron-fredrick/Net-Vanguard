@@ -25,6 +25,8 @@ builder.Services.AddSingleton<ITrafficAggregationService, TrafficAggregationServ
 builder.Services.AddSingleton<IPipeServerService, PipeServerService>();
 builder.Services.AddSingleton<IFirewallManagerService, WindowsFirewallService>();
 builder.Services.AddSingleton<ApplicationBlockService>();
+builder.Services.AddSingleton<IAddressResolver, AddressResolver>();
+builder.Services.AddSingleton<EndpointBlockService>();
 builder.Services.AddSingleton<ICommandServerService, CommandServerService>();
 builder.Services.AddSingleton<IWindowsPowerShell, WindowsPowerShell>();
 builder.Services.AddSingleton<IQosThrottlingService, QosThrottlingService>();
@@ -37,6 +39,7 @@ builder.Services.AddSingleton<ILimitStore>(_ => new SqliteLimitStore(databasePat
 
 builder.Services.AddHostedService<QuotaTrackingEngine>();
 builder.Services.AddHostedService<UpdatedAppBlocker>();
+builder.Services.AddHostedService<BlockedDomainRefresher>();
 builder.Services.AddHostedService<Worker>();
 builder.Services.AddHostedService<AppWatcher>();
 
