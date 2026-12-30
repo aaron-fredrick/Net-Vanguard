@@ -126,6 +126,7 @@ namespace NetVanguard.App.ViewModels
             OnPropertyChanged(nameof(IsDetailPaneVisible));
             OnPropertyChanged(nameof(DomainDetailName));
             OnPropertyChanged(nameof(DomainDetailIp));
+            OnPropertyChanged(nameof(AddressBlockButtonText));
             OnPropertyChanged(nameof(DomainDetailApps));
 
             if (value != null)
