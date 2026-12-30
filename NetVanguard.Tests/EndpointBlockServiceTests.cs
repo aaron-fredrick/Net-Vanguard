@@ -82,6 +82,34 @@ public class EndpointBlockServiceTests
     }
 
     [Fact]
+    public void A_refused_change_leaves_both_directions_as_they_were()
+    {
+        _blocks.SetBlocked(Site, true);
+        foreach (var rule in _firewall.Rules) rule.Enabled = false; // As if the user had switched them off
+        _dns["example.com"] = ["203.0.113.7"];
+        _firewall.FailWhenChanging = FirewallDirection.Inbound;
+
+        Assert.Throws<UnauthorizedAccessException>(() => _blocks.SetBlocked(Site, true));
+
+        Assert.All(_firewall.Rules, rule => Assert.Equal(("203.0.113.1,203.0.113.2", false), (rule.RemoteAddresses, rule.Enabled)));
+    }
+
+    [Fact]
+    public void Daily_restarts_do_not_keep_an_old_address_blocked()
+    {
+        _blocks.SetBlocked(Site, true);
+        _dns["example.com"] = ["203.0.113.7"];
+
+        var restarted = CreateService();
+        restarted.RefreshDomain(Site);
+        Assert.Equal("203.0.113.1,203.0.113.2,203.0.113.7", _firewall.Rules[0].RemoteAddresses);
+
+        _clock.Advance(TimeSpan.FromMinutes(65));
+        restarted.RefreshDomain(Site);
+        Assert.All(_firewall.Rules, rule => Assert.Equal("203.0.113.2,203.0.113.7", rule.RemoteAddresses));
+    }
+
+    [Fact]
     public void Refreshing_adds_new_addresses_and_drops_them_a_day_after_they_were_last_seen()
     {
         _blocks.SetBlocked(Site, true);

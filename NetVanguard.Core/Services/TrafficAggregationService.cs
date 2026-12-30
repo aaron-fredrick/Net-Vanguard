@@ -393,7 +393,8 @@ namespace NetVanguard.Core.Services
                 if (!isFirstCheck || !_processMapper.HasEnded(tracked)) return tracked;
 
                 var successor = _processMapper.ResolveApplication(processId);
-                if (successor.ProcessStartTime == null) return tracked; // The last traffic of a process that just closed.
+                // Nothing has the number now, so this is the last traffic of a process that just closed.
+                if (successor.ProcessStartTime == null && _processMapper.HasEnded(successor)) return tracked;
                 return _trackedApplications[processId] = successor;
             }
 
