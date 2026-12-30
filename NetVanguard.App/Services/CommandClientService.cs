@@ -80,6 +80,17 @@ namespace NetVanguard.App.Services
         public async Task<string?> SetApplicationBlockedAsync(string executablePath, bool blocked) =>
             DescribeProblem(await SendWithTimeoutAsync(CommandType.SetApplicationBlocked, JsonSerializer.Serialize(new ApplicationBlockRequest(executablePath, blocked))));
 
+        public async Task<(IReadOnlyList<string>? Sites, string? Problem)> GetBlockedSitesAsync()
+        {
+            var response = await SendWithTimeoutAsync(CommandType.GetBlockedEndpoints, string.Empty);
+            return response is { Success: true, Payload: { } payload }
+                ? (JsonSerializer.Deserialize<List<string>>(payload), null)
+                : (null, DescribeProblem(response));
+        }
+
+        public async Task<string?> SetSiteBlockedAsync(string site, bool blocked) =>
+            DescribeProblem(await SendWithTimeoutAsync(CommandType.SetEndpointBlocked, JsonSerializer.Serialize(new EndpointBlockRequest(site, blocked))));
+
         public async Task<string?> SetProcessLimitAsync(string processName, long? quotaBytes, long? bytesPerSecond) =>
             DescribeProblem(await SendWithTimeoutAsync(CommandType.SetLimit, JsonSerializer.Serialize(new TrafficLimitConfiguration
             {

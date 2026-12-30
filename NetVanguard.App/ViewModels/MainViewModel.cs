@@ -92,6 +92,10 @@ namespace NetVanguard.App.ViewModels
         public partial NetworkApplication? SelectedApplication { get; set; }
 
         public ApplicationActionsViewModel Actions { get; } = new();
+        public BlockedSitesViewModel BlockedSites { get; } = new();
+
+        public bool IsSelectedAddressBlocked => BlockedSites.Sites.Contains(DomainDetailIp);
+        public string AddressBlockButtonText => IsSelectedAddressBlocked ? "Unblock address" : "Block address";
 
         [ObservableProperty]
         public partial DomainTraffic? SelectedDomain { get; set; }
@@ -127,6 +131,7 @@ namespace NetVanguard.App.ViewModels
             if (value != null)
             {
                 SelectedApplication = null; // Mutually exclusive
+                _ = BlockedSites.LoadAsync();
                 if (value.LifetimeTotalBytesSent == 0 && value.LifetimeTotalBytesReceived == 0)
                     IsDomainStatsLoading = true;
             }
@@ -204,6 +209,7 @@ namespace NetVanguard.App.ViewModels
                 _trafficClient.OnMessageReceived += (s, msg) => UpdateData(msg);
                 _trafficClient.StartListening();
 
+                BlockedSites.Sites.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AddressBlockButtonText));
                 App.AppSettings.UnitsChanged += (_, _) => OnUnitsChanged();
             }
             catch (Exception ex)
@@ -450,7 +456,7 @@ namespace NetVanguard.App.ViewModels
             [
                 nameof(SelectedApplication), nameof(AppDetailQuota), nameof(AppDetailThrottle),
                 nameof(AppLifeTotal), nameof(AppLifePeak), nameof(AppLifeBlocked), nameof(AppDetailDomains),
-                nameof(SelectedDomain), nameof(DomainDetailName), nameof(DomainLifeTotal), nameof(DomainLifePeak),
+                nameof(SelectedDomain), nameof(AddressBlockButtonText), nameof(DomainDetailName), nameof(DomainLifeTotal), nameof(DomainLifePeak),
                 nameof(DomainLifeBlocked), nameof(DomainDetailApps), nameof(DomainDetailDns)
             ];
             foreach (var property in properties) OnPropertyChanged(property);

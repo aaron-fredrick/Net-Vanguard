@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Starts the built service, checks that it answers, records traffic and blocks an app, then asks it to stop.
+Starts the built service, checks that it answers, records traffic, and blocks an app and a site, then asks it to stop.
 .DESCRIPTION
 Unit tests never run the service itself, so they cannot notice a package that stops it from starting.
 Recording and blocking need administrator rights. Without them, those parts are skipped with a warning.
@@ -16,8 +16,10 @@ $startLimitSeconds = 30
 $trafficLimitSeconds = 60
 $blockLimitSeconds = 90
 $stopLimitSeconds = 15
-$commands = @{ SetLimit = 4; GetLimits = 5; DeleteLimit = 6; Shutdown = 7; SetApplicationBlocked = 8 } # The CommandType values
+$commands = @{ SetLimit = 4; GetLimits = 5; DeleteLimit = 6; Shutdown = 7; SetApplicationBlocked = 8; SetEndpointBlocked = 10 } # The CommandType values
 $testSite = 'https://github.com'
+$blockedDomain = 'example.com'
+$blockedAddress = '1.1.1.1'
 $largeFile = 'https://api.nuget.org/v3-flatcontainer/skiasharp.nativeassets.winui/3.119.2/skiasharp.nativeassets.winui.3.119.2.nupkg'
 
 # Without this, the check could talk to, and stop, a service that is already in use.
@@ -29,6 +31,7 @@ $folder = Join-Path ([IO.Path]::GetFullPath([IO.Path]::GetTempPath())) "net-vang
 $logs = Join-Path $folder 'logs'
 $errors = Join-Path $folder 'errors.txt'
 $testApp = Join-Path $folder 'nv-check.exe'
+$siteRulePrefix = 'Net-Vanguard: Site block '
 $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
 New-Item $folder -ItemType Directory | Out-Null
 
@@ -59,14 +62,14 @@ function Get-RecordedBytes {
     ($update.Applications | Measure-Object BytesReceived -Sum).Sum
 }
 
-function Test-Online([string]$Program) {
-    & $Program --silent --output NUL --max-time 8 $testSite
+function Test-Online([string]$Program, [string]$Site = $testSite) {
+    & $Program --silent --output NUL --max-time 8 $Site
     $LASTEXITCODE -eq 0
 }
 
-function Wait-Online([bool]$Expected, [string]$Problem) {
+function Wait-Online([bool]$Expected, [string]$Problem, [string]$Site = $testSite) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    while ((Test-Online $testApp) -ne $Expected) {
+    while ((Test-Online $testApp $Site) -ne $Expected) {
         Assert-Running
         if ($clock.Elapsed.TotalSeconds -gt $blockLimitSeconds) { throw $Problem }
         Start-Sleep 1
@@ -95,6 +98,24 @@ function Test-Block {
     Write-Host 'The service blocked an app that used up its quota, and unblocked it when the quota was deleted.'
 }
 
+function Test-SiteBlock([string]$Target, [string]$Site) {
+    Wait-Online $true "$Site could not be reached before it was blocked." $Site
+
+    Send-Command SetEndpointBlocked @{ Target = $Target; Blocked = $true }
+    Wait-Online $false "$Site could still be reached after $Target was blocked." $Site
+    # Nothing connects to this computer from outside, so for that direction check the rule that Windows holds.
+    $addresses = foreach ($direction in 'Outbound', 'Inbound') {
+        $rule = Get-NetFirewallRule -DisplayName "$siteRulePrefix$Target ($direction)"
+        if ("$($rule.Direction) $($rule.Action) $($rule.Enabled)" -ne "$direction Block True") { throw "The $direction rule for $Target is wrong." }
+        ($rule | Get-NetFirewallAddressFilter).RemoteAddress -join ','
+    }
+    if ($addresses[0] -eq 'Any' -or $addresses[0] -ne $addresses[1]) { throw "The rules for $Target cover the wrong addresses: $addresses" }
+
+    Send-Command SetEndpointBlocked @{ Target = $Target; Blocked = $false }
+    Wait-Online $true "$Site could not be reached again after $Target was unblocked." $Site
+    Write-Host "The service blocked $Target in both directions, and unblocked it again."
+}
+
 $service = Start-Process $Path "--FileLogging:Directory=`"$logs`"", "--Storage:Directory=`"$folder\data`"" `
     -PassThru -WindowStyle Hidden -RedirectStandardError $errors
 $null = $service.Handle # Keeps the exit code readable after the service has closed
@@ -120,6 +141,8 @@ try {
         }
         Write-Host "The service recorded $bytes received bytes."
         Test-Block
+        Test-SiteBlock $blockedDomain "https://$blockedDomain"
+        Test-SiteBlock $blockedAddress "https://$blockedAddress"
     }
     else { Write-Warning 'Not running as administrator, so recording and blocking were not checked.' }
 
@@ -136,6 +159,11 @@ catch {
 finally {
     if (Test-Path $testApp) {
         Get-NetFirewallRule -DisplayName 'Net-Vanguard: *' | Where-Object { $_.DisplayName.Contains($testApp) } | Remove-NetFirewallRule
+    }
+    if ($user -and $user.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        foreach ($target in $blockedDomain, $blockedAddress) {
+            Get-NetFirewallRule -DisplayName "$siteRulePrefix$target (*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+        }
     }
     Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
 }

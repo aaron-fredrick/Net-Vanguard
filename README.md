@@ -19,6 +19,7 @@
 - **Other views:** traffic by network adapter and by remote address.
 - **One-click block:** cut an app off from the internet. The block follows the app when an update moves it to a new version folder.
 - **Data quotas:** block an app when it has used a set amount. Quotas and usage survive a restart.
+- **Block sites and addresses:** block a domain, IP address or range for every app, in both directions.
 - **Firewall rules:** view, search, add, turn off and delete Windows Firewall rules.
 - **Runs in the tray:** closing the window keeps monitoring going. Starting with Windows is optional.
 - **Your choice of display:** light or dark theme, and MB or MiB.
@@ -53,7 +54,7 @@ To quit completely, right-click the tray icon and choose **Quit**. The backgroun
 
 ### Remove it
 
-1. Unblock the apps you blocked and delete your quotas. Blocks are Windows Firewall rules, so they stay in place after Net-Vanguard is gone.
+1. Unblock the apps and sites you blocked, and delete your quotas. Blocks are Windows Firewall rules, so they stay in place after Net-Vanguard is gone.
 2. Turn off **Start with Windows** in Settings.
 3. Quit from the tray icon, then delete the program folder and `C:\ProgramData\NetVanguard`.
 
@@ -73,6 +74,7 @@ To show names instead of numbers, Net-Vanguard looks up the addresses your apps 
 - **Speed limits are unreliable.** They use Windows QoS policies, which only slow uploads.
 - **Limits for adapters and remote addresses are not enforced.**
 - **The "Blocked" total always shows 0,** because blocked traffic is not measured yet.
+- **A blocked domain is blocked by its addresses,** which are refreshed every five minutes. Other sites on the same addresses are blocked too, and other subdomains need their own entry.
 - **An updated app can connect for about a second** before its block is applied to the new version.
 - **Traffic is only counted, and quotas only work, while Net-Vanguard is running.** Blocks stay active either way.
 - **The whole app runs as administrator.** Separating the window from the privileged service is [planned](docs/FIX-PLAN.md).
