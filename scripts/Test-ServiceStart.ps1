@@ -102,28 +102,28 @@ function Test-Block {
 }
 
 function Measure-Upload {
-    # Stopped after a while, because the average speed so far is enough.
-    $speed = & $testApp --silent --output NUL --max-time 12 --header 'Expect:' --data-binary "@$folder\upload.bin" --write-out '%{speed_upload}' $uploadSite
+    # Timed until the site confirms the whole file. Before that, curl also counts data that Windows holds back.
+    $speed = & $testApp --silent --fail --output NUL --max-time 60 --header 'Expect:' --data-binary "@$folder\upload.bin" --write-out '%{speed_upload}' $uploadSite
+    if ($LASTEXITCODE -ne 0) { throw "The test upload failed with curl error $LASTEXITCODE." }
     [double]::Parse($speed, [cultureinfo]::InvariantCulture)
 }
 
 function Test-UploadLimit {
-    [IO.File]::WriteAllBytes("$folder\upload.bin", [byte[]]::new(4000000))
+    [IO.File]::WriteAllBytes("$folder\upload.bin", [byte[]]::new($uploadLimit * 10)) # Takes 10 seconds with the limit
     $process = 0 # The LimitTargetType value
     $before = Measure-Upload
     if ($before -lt $uploadLimit * 3) { throw "This connection uploads only $before bytes/s, too slow to check a limit." }
 
     Send-Command SetLimit @{ TargetType = $process; TargetName = 'nv-check'; UploadLimitBytesPerSecond = $uploadLimit }
     Start-Sleep $limitChangeSeconds
-    $limited = Measure-Upload
-    # Windows accepts some data ahead of sending it, so the first seconds look faster.
-    if ($limited -gt $uploadLimit * 1.5 -or $limited -lt $uploadLimit * 0.5) { throw "An upload limited to $uploadLimit bytes/s ran at $limited bytes/s." }
+    $limited = 1..3 | ForEach-Object { Measure-Upload }
+    if ($limited | Where-Object { $_ -gt $uploadLimit * 1.5 -or $_ -lt $uploadLimit * 0.5 }) { throw "Uploads limited to $uploadLimit bytes/s ran at $limited bytes/s." }
 
     Send-Command DeleteLimit @{ TargetType = $process; TargetName = 'nv-check' }
     Start-Sleep $limitChangeSeconds
     $after = Measure-Upload
     if ($after -lt $uploadLimit * 3) { throw "Uploads still ran at only $after bytes/s after the limit was deleted." }
-    Write-Host "The service limited an upload to $uploadLimit bytes/s: $before before, $limited limited, $after after."
+    Write-Host "The service limited uploads to $uploadLimit bytes/s: $before before, $limited limited, $after after."
 }
 
 function Test-SiteBlock([string]$Target, [string]$Site) {
