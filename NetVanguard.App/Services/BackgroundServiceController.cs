@@ -193,7 +193,7 @@ public sealed class BackgroundServiceController
         // Only in development: outside the installation, any program could put its own file there to run as administrator.
         // The app's output is one folder deeper when it is built for a named platform.
         var repository = Path.Combine(appFolder, "..", "..", "..", "..", "..");
-        var daemonOutput = Path.Combine(ProcessName, "bin", "Debug", "net8.0");
+        var daemonOutput = Path.Combine(ProcessName, "bin", "Debug", "net10.0");
         folders.Add(Path.Combine(repository, daemonOutput));
         folders.Add(Path.Combine(repository, "..", daemonOutput));
 #endif

@@ -11,7 +11,7 @@ Report security problems [privately](SECURITY.md), never in an issue.
 
 ## Set up
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows. Visual Studio is optional.
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows. Visual Studio is optional.
 
 ```powershell
 dotnet build NetVanguard.sln -p:Platform=x64

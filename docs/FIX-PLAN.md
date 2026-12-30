@@ -47,8 +47,7 @@ Work can start with the recommended choice. Each decision must be settled before
 - **Done when:** a clean clone builds and passes tests locally and in CI with locked versions.
 
 ### 0.2 Move to .NET 10
-- .NET 8 support ended in November 2026. Update all four projects, the runtime in `ci.yml`, the README, CONTRIBUTING, and the `net8.0` path in `BackgroundServiceController.cs`.
-- Moved up from phase 3 so that later fixes are tested on the runtime we will ship. If the chart or WinUI packages block it, carry on with phase 1 and return to this before release.
+- **Done:** all four projects, CI and the docs use .NET 10, which Microsoft supports until November 2028.
 - **Standards:** WEB-P (current dependencies), TEST (docs change with code).
 - **Done when:** everything builds on .NET 10, and each page opens and works in a manual check.
 

@@ -23,7 +23,6 @@ public sealed class UploadLimitEnforcer(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await Task.Yield(); // Windows can take seconds to answer, which must not delay the start of the service.
         RemoveAll(); // Left behind when the service did not stop normally.
 
         using var timer = new PeriodicTimer(Interval);

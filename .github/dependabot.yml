@@ -11,8 +11,7 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # These follow the .NET version. Version 11 has no .NET 8 build and stops the service from starting,
-      # so take a new major version only together with a .NET upgrade.
+      # These follow the .NET version, so take a new major version only together with a .NET upgrade.
       - dependency-name: Microsoft.Extensions.*
         update-types: [version-update:semver-major]
 
