@@ -128,8 +128,8 @@ Work can start with the recommended choice. Each decision must be settled before
 - **Done when:** a steady transfer draws a flat line, and stopping it returns the graph to zero.
 
 ### 2.2 Bounded memory, disk and messages
-- **Problem:** processes and domains are kept forever, everything is re-sent and re-saved every second, and reused process IDs credit the wrong app.
-- **Change:** identify processes by ID plus start time. Drop inactive entries. Save only changed rows, about every 10 seconds and on shutdown. Limit the number of domains sent, and the DNS lookups in flight.
+- **Done:** processes are identified by ID plus start time, so a reused ID never credits the wrong app. Closed processes and addresses are dropped after an hour without traffic, at most 1,000 addresses are kept, and only changed rows are saved.
+- **Left to change:** limit the DNS lookups in flight. Lifetime totals for each address are still kept forever, so give them a maximum age.
 - **Standards:** ERR (resource exhaustion), PRIN (predictable behaviour).
 - **Done when:** an overnight run shows stable memory, message size and disk writes.
 

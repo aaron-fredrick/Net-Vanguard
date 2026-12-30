@@ -369,11 +369,10 @@ namespace NetVanguard.App.ViewModels
 
         private void syncApps(IEnumerable<NetworkApplication> apps)
         {
-            var visible = TakeWithSelected(Sort(apps, app => app.ProcessName), 30, app => app.ProcessId == SelectedApplication?.ProcessId);
-            syncCollection(ActiveApplications, visible, (a, b) => a.ProcessId == b.ProcessId, (target, source) =>
+            var visible = TakeWithSelected(Sort(apps, app => app.ProcessName), 30, app => SelectedApplication?.IsSameProcess(app) == true);
+            syncCollection(ActiveApplications, visible, (a, b) => a.IsSameProcess(b), (target, source) =>
             {
                 target.CopyTrafficFrom(source);
-                target.LastSeen = source.LastSeen;
                 target.ProcessName = source.ProcessName;
                 target.ConnectedDomains = source.ConnectedDomains;
                 target.DataQuotaBytes = source.DataQuotaBytes;
@@ -388,7 +387,7 @@ namespace NetVanguard.App.ViewModels
 
             if (SelectedApplication is { } selected)
             {
-                SelectedApplication = ActiveApplications.FirstOrDefault(app => app.ProcessId == selected.ProcessId) ?? selected;
+                SelectedApplication = ActiveApplications.FirstOrDefault(selected.IsSameProcess) ?? selected;
                 RefreshDetail();
             }
             IsAppStatsLoading = false;

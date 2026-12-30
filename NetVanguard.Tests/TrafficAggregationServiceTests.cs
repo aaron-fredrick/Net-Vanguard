@@ -15,7 +15,7 @@ namespace NetVanguard.Tests
             var mockProcessMapper = new Mock<IProcessMapperService>();
             var mockStatsService = new Mock<IStatisticsService>();
 
-            mockProcessMapper.Setup(m => m.GetOrResolveApplication(1234))
+            mockProcessMapper.Setup(m => m.ResolveApplication(1234))
                 .Returns(new NetworkApplication { ProcessId = 1234, ProcessName = "chrome" });
 
             var service = new TrafficAggregationService(mockEtwMonitor.Object, mockProcessMapper.Object, mockStatsService.Object, Mock.Of<ILimitStore>(l => l.Load() == Array.Empty<TrafficLimitConfiguration>()), NullLogger<TrafficAggregationService>.Instance, TimeProvider.System);
@@ -67,7 +67,7 @@ namespace NetVanguard.Tests
             var etwMonitor = new Mock<IEtwMonitorService>();
             var processMapper = new Mock<IProcessMapperService>();
             var time = new ManualTimeProvider();
-            processMapper.Setup(m => m.GetOrResolveApplication(It.IsAny<int>())).Returns((int pid) => new NetworkApplication { ProcessId = pid, ProcessName = $"app{pid}" });
+            processMapper.Setup(m => m.ResolveApplication(It.IsAny<int>())).Returns((int pid) => new NetworkApplication { ProcessId = pid, ProcessName = $"app{pid}" });
             using var service = new TrafficAggregationService(etwMonitor.Object, processMapper.Object, Mock.Of<IStatisticsService>(), Mock.Of<ILimitStore>(l => l.Load() == Array.Empty<TrafficLimitConfiguration>()), NullLogger<TrafficAggregationService>.Instance, time);
             var messages = new List<TrafficUpdateMessage>();
             var appSpeeds = new List<string>();
@@ -106,7 +106,7 @@ namespace NetVanguard.Tests
             var etwMonitor = new Mock<IEtwMonitorService>();
             var processMapper = new Mock<IProcessMapperService>();
             var statistics = new Mock<IStatisticsService>();
-            processMapper.Setup(m => m.GetOrResolveApplication(It.IsAny<int>())).Returns(new NetworkApplication { ProcessName = "chrome" });
+            processMapper.Setup(m => m.ResolveApplication(It.IsAny<int>())).Returns(new NetworkApplication { ProcessName = "chrome" });
             statistics.Setup(s => s.Save()).Throws(new IOException("disk full"));
 
             using var service = new TrafficAggregationService(etwMonitor.Object, processMapper.Object, statistics.Object, Mock.Of<ILimitStore>(l => l.Load() == Array.Empty<TrafficLimitConfiguration>()), NullLogger<TrafficAggregationService>.Instance, TimeProvider.System);
