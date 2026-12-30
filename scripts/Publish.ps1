@@ -30,7 +30,7 @@ Publish-Project 'NetVanguard.App' 'app' @("-p:Platform=$Architecture", '-p:Publi
 foreach ($file in 'app\NetVanguard.App.exe', 'daemon\NetVanguard.Daemon.exe') {
     if (-not (Test-Path (Join-Path $folder $file))) { throw "$file is missing from the published files." }
 }
-Copy-Item (Join-Path $repository 'LICENSE'), (Join-Path $repository 'README.md'), (Join-Path $repository 'THIRD-PARTY-NOTICES.md') $folder
+Copy-Item (Join-Path $repository 'LICENSE.md'), (Join-Path $repository 'README.md'), (Join-Path $repository 'THIRD-PARTY-NOTICES.md') $folder
 
 Compress-Archive $folder $zip -Force
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
