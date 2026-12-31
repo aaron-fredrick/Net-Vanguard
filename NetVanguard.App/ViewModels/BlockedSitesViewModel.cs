@@ -1,6 +1,6 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using NetVanguard.App.Services;
+using NetVanguard.Core.Models;
 
 namespace NetVanguard.App.ViewModels;
 
@@ -9,7 +9,7 @@ public partial class BlockedSitesViewModel : ObservableObject
 {
     private readonly ICommandClientService _commands = new CommandClientService();
 
-    public ObservableCollection<string> Sites { get; } = new();
+    public SearchableList<string> Sites { get; } = new(site => [site]);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanChange))]
@@ -29,8 +29,7 @@ public partial class BlockedSitesViewModel : ObservableObject
         Problem = problem ?? string.Empty;
         if (sites == null) return; // Keep the last known list rather than suggest that nothing is blocked.
 
-        Sites.Clear();
-        foreach (var site in sites.Order()) Sites.Add(site);
+        Sites.ReplaceAll(sites.Order());
     }
 
     /// <summary>Returns whether the change was made. When it was not, <see cref="Problem"/> says why.</summary>

@@ -10,7 +10,6 @@ public sealed class BlockedDomainRefresher(EndpointBlockService blocks, ILogger<
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await Task.Yield(); // The first refresh must not delay the start of the service.
         using var timer = new PeriodicTimer(Interval);
         try
         {

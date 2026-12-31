@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/ci.yml/badge.svg)](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/codeql.yml/badge.svg)](https://github.com/aaron-fredrick/Net-Vanguard/actions/workflows/codeql.yml)
-[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE.md)
 
 </div>
 
@@ -20,7 +20,8 @@
 - **One-click block:** cut an app off from the internet. The block follows the app when an update moves it to a new version folder.
 - **Data quotas:** block an app when it has used a set amount. Quotas and usage survive a restart.
 - **Block sites and addresses:** block a domain, IP address or range for every app, in both directions.
-- **Firewall rules:** view, search, add, turn off and delete Windows Firewall rules.
+- **Search:** find a process by name, ID or path, a domain or IP address, or a firewall rule. Press Ctrl+F to start typing.
+- **Firewall rules:** view, add, turn off and delete Windows Firewall rules.
 - **Runs in the tray:** closing the window keeps monitoring going. Starting with Windows is optional.
 - **Your choice of display:** light or dark theme, and MB or MiB.
 
@@ -33,8 +34,7 @@ There are no downloads yet, so you need to build it from source.
 ### Requirements
 
 - Windows 10 version 2004 (build 19041) or later, or Windows 11. Only 64-bit Windows 11 has been tested so far.
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build
-- [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) to run
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - An administrator account
 
 Visual Studio is optional.
@@ -77,7 +77,6 @@ To show names instead of numbers, Net-Vanguard looks up the addresses your apps 
 - **An updated app can connect for about a second** before its block is applied to the new version.
 - **Traffic is only counted, and quotas only work, while Net-Vanguard is running.** Blocks stay active either way.
 - **The whole app runs as administrator.** Separating the window from the privileged service is [planned](docs/FIX-PLAN.md).
-- **It still runs on .NET 8,** which Microsoft stopped supporting in November 2026. Moving to .NET 10 is planned before the first stable release.
 
 ## How it works
 
@@ -98,7 +97,7 @@ Found a security problem? Please [report it privately](SECURITY.md) instead of o
 
 ## License
 
-Net-Vanguard is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, change and share it for any noncommercial purpose, including personal use. Commercial use needs separate permission from the author.
+Net-Vanguard is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use, change and share it for any noncommercial purpose, including personal use. Commercial use needs separate permission from the author.
 
 Bundled components have their own licenses, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

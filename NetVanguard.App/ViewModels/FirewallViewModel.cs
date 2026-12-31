@@ -1,5 +1,4 @@
 using System;
-using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -12,18 +11,19 @@ namespace NetVanguard.App.ViewModels
     {
         private readonly ICommandClientService _commandClient;
 
-        private ObservableCollection<FirewallRuleModel> _inboundRules = new();
-        public ObservableCollection<FirewallRuleModel> InboundRules
-        {
-            get => _inboundRules;
-            set => SetProperty(ref _inboundRules, value);
-        }
+        public SearchableList<FirewallRuleModel> InboundRules { get; } = new(GetSearchTexts);
+        public SearchableList<FirewallRuleModel> OutboundRules { get; } = new(GetSearchTexts);
+        public BlockedSitesViewModel BlockedSites { get; } = new();
 
-        private ObservableCollection<FirewallRuleModel> _outboundRules = new();
-        public ObservableCollection<FirewallRuleModel> OutboundRules
+        [ObservableProperty]
+        public partial string SearchText { get; set; } = string.Empty;
+
+        partial void OnSearchTextChanged(string value)
         {
-            get => _outboundRules;
-            set => SetProperty(ref _outboundRules, value);
+            var query = new SearchQuery(value);
+            InboundRules.Search(query);
+            OutboundRules.Search(query);
+            BlockedSites.Sites.Search(query);
         }
 
         private bool _isLoading;
@@ -47,8 +47,8 @@ namespace NetVanguard.App.ViewModels
             {
                 var rules = await _commandClient.GetAllRulesAsync();
                 
-                InboundRules = new ObservableCollection<FirewallRuleModel>(rules.Where(r => r.Direction == FirewallDirection.Inbound));
-                OutboundRules = new ObservableCollection<FirewallRuleModel>(rules.Where(r => r.Direction == FirewallDirection.Outbound));
+                InboundRules.ReplaceAll(rules.Where(r => r.Direction == FirewallDirection.Inbound));
+                OutboundRules.ReplaceAll(rules.Where(r => r.Direction == FirewallDirection.Outbound));
             }
             catch (Exception ex)
             {
@@ -71,7 +71,7 @@ namespace NetVanguard.App.ViewModels
             if (success)
             {
                 rule.Enabled = newState;
-                var list = rule.Direction == FirewallDirection.Inbound ? InboundRules : OutboundRules;
+                var list = GetList(rule).Matches;
                 var index = list.IndexOf(rule);
                 if (index != -1)
                 {
@@ -88,10 +88,8 @@ namespace NetVanguard.App.ViewModels
             bool success = await _commandClient.AddRuleAsync(rule);
             if (success)
             {
-                if (rule.Direction == FirewallDirection.Inbound)
-                    InboundRules.Add(rule);
-                else
-                    OutboundRules.Add(rule);
+                SearchText = string.Empty; // Otherwise the search could hide the new rule.
+                GetList(rule).Add(rule);
             }
         }
 
@@ -103,11 +101,14 @@ namespace NetVanguard.App.ViewModels
             bool success = await _commandClient.DeleteRuleAsync(rule.Name);
             if (success)
             {
-                if (rule.Direction == FirewallDirection.Inbound)
-                    InboundRules.Remove(rule);
-                else
-                    OutboundRules.Remove(rule);
+                GetList(rule).Remove(rule);
             }
         }
+
+        private SearchableList<FirewallRuleModel> GetList(FirewallRuleModel rule) =>
+            rule.Direction == FirewallDirection.Inbound ? InboundRules : OutboundRules;
+
+        // Only what a row shows, so that it is clear why a rule was found.
+        private static string?[] GetSearchTexts(FirewallRuleModel rule) => [rule.Name, rule.Description, rule.ApplicationName];
     }
 }

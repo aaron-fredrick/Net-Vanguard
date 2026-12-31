@@ -2,16 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  # A newer commit replaces the run of an older one in a pull request, but never on main or in a release.
+  # A newer commit replaces the run of an older one in a pull request, but never on main, on dev or in a release.
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -28,7 +28,6 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-          dotnet-version: 8.0.x # The runtime the tests run on
 
       - name: Restore
         run: dotnet restore NetVanguard.sln -p:Platform=x64
@@ -43,7 +42,7 @@ jobs:
         run: Set-NetFirewallProfile -All -Enabled True
 
       - name: Check that the service starts, records traffic, blocks apps and sites, and limits uploads
-        run: ./scripts/Test-ServiceStart.ps1 -Path NetVanguard.Daemon/bin/Release/net8.0/NetVanguard.Daemon.exe
+        run: ./scripts/Test-ServiceStart.ps1 -Path NetVanguard.Daemon/bin/Release/net10.0/NetVanguard.Daemon.exe
 
       - name: Keep the test results
         if: ${{ failure() }}

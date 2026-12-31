@@ -11,7 +11,7 @@ Report security problems [privately](SECURITY.md), never in an issue.
 
 ## Set up
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows. Visual Studio is optional.
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows. Visual Studio is optional.
 
 ```powershell
 dotnet build NetVanguard.sln -p:Platform=x64
@@ -36,7 +36,7 @@ To build the same zip file as a release:
 ## Make a change
 
 1. For anything larger than a small fix, open an issue first so we can agree on the approach.
-2. Fork the repository and create a branch from `main`.
+2. Fork the repository and create a branch from `dev`. Open your pull request against `dev` too. Once `dev` has proven itself, it is merged into `main`, which releases are made from. Only the maintainer can update `main`, and nobody can push to `dev` directly.
 3. Keep the pull request to one topic, and leave unrelated code alone.
 4. Add a test that fails without your change. If that is not possible, explain why in the pull request.
 5. Update the documentation when behaviour changes.
@@ -55,4 +55,4 @@ To build the same zip file as a release:
 
 Every pull request must pass the build, the tests, a check that the service starts, records traffic, blocks apps and sites, and limits uploads, and the CodeQL security scan. Say what you tested yourself, especially anything that needs administrator rights, because the automated checks cannot cover that.
 
-By contributing, you agree that your contribution is licensed under the project's [license](LICENSE).
+By contributing, you agree that your contribution is licensed under the project's [license](LICENSE.md).

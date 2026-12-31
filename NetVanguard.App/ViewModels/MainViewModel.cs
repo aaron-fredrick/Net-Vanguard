@@ -37,13 +37,17 @@ namespace NetVanguard.App.ViewModels
             get => _currentShowcase;
             set
             {
+                bool wasAppList = IsAppListView;
                 if (SetProperty(ref _currentShowcase, value))
                 {
+                    if (!wasAppList || !IsAppListView) SearchText = string.Empty; // An app name finds nothing among domains.
                     OnPropertyChanged(nameof(IsProcessView));
                     OnPropertyChanged(nameof(IsAppsView));
                     OnPropertyChanged(nameof(IsAppListView));
                     OnPropertyChanged(nameof(IsAdapterView));
                     OnPropertyChanged(nameof(IsDomainView));
+                    OnPropertyChanged(nameof(IsSearchVisible));
+                    OnPropertyChanged(nameof(SearchHint));
                     OnPropertyChanged(nameof(NameHeader));
                     refreshCurrentView();
                 }
@@ -55,6 +59,17 @@ namespace NetVanguard.App.ViewModels
         public bool IsAppListView => IsProcessView || IsAppsView;
         public bool IsAdapterView => CurrentShowcase == ShowcaseType.Adapter;
         public bool IsDomainView => CurrentShowcase == ShowcaseType.Domain;
+
+        public bool IsSearchVisible => !IsAdapterView; // There are only a few adapters.
+        public string SearchHint => IsDomainView ? "Search domain or IP" : "Search name, PID or path";
+
+        [ObservableProperty]
+        public partial string SearchText { get; set; } = string.Empty;
+
+        partial void OnSearchTextChanged(string value) => refreshCurrentView();
+
+        [ObservableProperty]
+        public partial bool HasNoMatches { get; private set; }
 
         [ObservableProperty]
         public partial string SortColumn { get; set; } = "Download";
@@ -94,7 +109,7 @@ namespace NetVanguard.App.ViewModels
         public ApplicationActionsViewModel Actions { get; } = new();
         public BlockedSitesViewModel BlockedSites { get; } = new();
 
-        public bool IsSelectedAddressBlocked => BlockedSites.Sites.Contains(DomainDetailIp);
+        public bool IsSelectedAddressBlocked => BlockedSites.Sites.All.Contains(DomainDetailIp);
         public string AddressBlockButtonText => IsSelectedAddressBlocked ? "Unblock address" : "Block address";
 
         [ObservableProperty]
@@ -210,7 +225,7 @@ namespace NetVanguard.App.ViewModels
                 _trafficClient.OnMessageReceived += (s, msg) => UpdateData(msg);
                 _trafficClient.StartListening();
 
-                BlockedSites.Sites.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AddressBlockButtonText));
+                BlockedSites.Sites.PropertyChanged += (_, _) => OnPropertyChanged(nameof(AddressBlockButtonText));
                 App.AppSettings.UnitsChanged += (_, _) => OnUnitsChanged();
             }
             catch (Exception ex)
@@ -376,58 +391,74 @@ namespace NetVanguard.App.ViewModels
 
         private void syncApps(IEnumerable<NetworkApplication> apps)
         {
-            var visible = TakeWithSelected(Sort(apps, app => app.ProcessName), 30, app => SelectedApplication?.IsSameProcess(app) == true);
-            syncCollection(ActiveApplications, visible, (a, b) => a.IsSameProcess(b), (target, source) =>
-            {
-                target.CopyTrafficFrom(source);
-                target.ProcessName = source.ProcessName;
-                target.ConnectedDomains = source.ConnectedDomains;
-                target.DataQuotaBytes = source.DataQuotaBytes;
-                target.QuotaUsedBytes = source.QuotaUsedBytes;
-                target.UploadLimitBytesPerSecond = source.UploadLimitBytesPerSecond;
-                target.LifetimeTotalBytesSent = source.LifetimeTotalBytesSent;
-                target.LifetimeTotalBytesReceived = source.LifetimeTotalBytesReceived;
-                target.LifetimeMaxBytesSent = source.LifetimeMaxBytesSent;
-                target.LifetimeMaxBytesReceived = source.LifetimeMaxBytesReceived;
-                target.LifetimeTotalBytesBlocked = source.LifetimeTotalBytesBlocked;
-            });
+            var all = apps.ToList();
+            var query = new SearchQuery(SearchText);
+            var found = all.Where(app => query.Matches(app.ProcessName, app.ProcessId.ToString(), app.ExecutablePath));
+            var visible = TakeWithSelected(Sort(found, app => app.ProcessName), 30, app => SelectedApplication?.IsSameProcess(app) == true);
+            syncCollection(ActiveApplications, visible, (a, b) => a.IsSameProcess(b), updateApp);
+            HasNoMatches = !query.IsEmpty && visible.Count == 0;
 
             if (SelectedApplication is { } selected)
             {
+                // The search can hide the selected row while its details stay open.
+                if (!ActiveApplications.Any(selected.IsSameProcess) && all.FirstOrDefault(selected.IsSameProcess) is { } latest) updateApp(selected, latest);
                 SelectedApplication = ActiveApplications.FirstOrDefault(selected.IsSameProcess) ?? selected;
                 RefreshDetail();
             }
             IsAppStatsLoading = false;
         }
 
+        private static void updateApp(NetworkApplication target, NetworkApplication source)
+        {
+            target.CopyTrafficFrom(source);
+            target.ProcessName = source.ProcessName;
+            target.ConnectedDomains = source.ConnectedDomains;
+            target.DataQuotaBytes = source.DataQuotaBytes;
+            target.QuotaUsedBytes = source.QuotaUsedBytes;
+            target.UploadLimitBytesPerSecond = source.UploadLimitBytesPerSecond;
+            target.LifetimeTotalBytesSent = source.LifetimeTotalBytesSent;
+            target.LifetimeTotalBytesReceived = source.LifetimeTotalBytesReceived;
+            target.LifetimeMaxBytesSent = source.LifetimeMaxBytesSent;
+            target.LifetimeMaxBytesReceived = source.LifetimeMaxBytesReceived;
+            target.LifetimeTotalBytesBlocked = source.LifetimeTotalBytesBlocked;
+        }
+
         private void syncAdapters(IEnumerable<AdapterTraffic> adapters)
         {
+            HasNoMatches = false;
             syncCollection(AdapterTraffic, Sort(adapters, adapter => adapter.Name).ToList(), (a, b) => a.Name == b.Name,
                 (target, source) => target.CopyTrafficFrom(source));
         }
 
         private void syncDomains(IEnumerable<DomainTraffic> domains)
         {
-            var visible = TakeWithSelected(Sort(domains, domain => domain.DomainName), 50, domain => domain.RemoteIp == SelectedDomain?.RemoteIp);
-            syncCollection(DomainTraffic, visible, (a, b) => a.RemoteIp == b.RemoteIp, (target, source) =>
-            {
-                target.CopyTrafficFrom(source);
-                target.DomainName = source.DomainName;
-                target.EngagingProcesses = source.EngagingProcesses;
-                target.DnsRecords = source.DnsRecords;
-                target.LifetimeTotalBytesSent = source.LifetimeTotalBytesSent;
-                target.LifetimeTotalBytesReceived = source.LifetimeTotalBytesReceived;
-                target.LifetimeMaxBytesSent = source.LifetimeMaxBytesSent;
-                target.LifetimeMaxBytesReceived = source.LifetimeMaxBytesReceived;
-                target.LifetimeTotalBytesBlocked = source.LifetimeTotalBytesBlocked;
-            });
+            var all = domains.ToList();
+            var query = new SearchQuery(SearchText);
+            var found = all.Where(domain => query.Matches(domain.DomainName, domain.RemoteIp));
+            var visible = TakeWithSelected(Sort(found, domain => domain.DomainName), 50, domain => domain.RemoteIp == SelectedDomain?.RemoteIp);
+            syncCollection(DomainTraffic, visible, (a, b) => a.RemoteIp == b.RemoteIp, updateDomain);
+            HasNoMatches = !query.IsEmpty && visible.Count == 0;
 
             if (SelectedDomain is { } selected)
             {
+                if (!DomainTraffic.Any(domain => domain.RemoteIp == selected.RemoteIp) && all.FirstOrDefault(domain => domain.RemoteIp == selected.RemoteIp) is { } latest) updateDomain(selected, latest);
                 SelectedDomain = DomainTraffic.FirstOrDefault(domain => domain.RemoteIp == selected.RemoteIp) ?? selected;
                 RefreshDetail();
             }
             IsDomainStatsLoading = false;
+        }
+
+        private static void updateDomain(DomainTraffic target, DomainTraffic source)
+        {
+            target.CopyTrafficFrom(source);
+            target.DomainName = source.DomainName;
+            target.EngagingProcesses = source.EngagingProcesses;
+            target.DnsRecords = source.DnsRecords;
+            target.LifetimeTotalBytesSent = source.LifetimeTotalBytesSent;
+            target.LifetimeTotalBytesReceived = source.LifetimeTotalBytesReceived;
+            target.LifetimeMaxBytesSent = source.LifetimeMaxBytesSent;
+            target.LifetimeMaxBytesReceived = source.LifetimeMaxBytesReceived;
+            target.LifetimeTotalBytesBlocked = source.LifetimeTotalBytesBlocked;
         }
 
         private IEnumerable<T> Sort<T>(IEnumerable<T> items, Func<T, string> getName) where T : TrafficCounters

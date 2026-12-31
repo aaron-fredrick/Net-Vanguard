@@ -50,12 +50,26 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="16" Margin="0,0,0,20">
+        <Grid Grid.Row="0" ColumnSpacing="16" Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*" MaxWidth="320"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
             <TextBlock Text="Windows Firewall Rules" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center"/>
-            <Button Content="Refresh" Command="{x:Bind ViewModel.LoadRulesCommand}" helpers:CursorExtensions.Cursor="Hand" VerticalAlignment="Center"/>
-            <Button Content="Add New Rule" Click="AddNewRule_Click" helpers:CursorExtensions.Cursor="Hand" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}"/>
-            <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" VerticalAlignment="Center" Margin="10,0,0,0" Width="20" Height="20"/>
-        </StackPanel>
+            <Button Grid.Column="1" Content="Refresh" Command="{x:Bind ViewModel.LoadRulesCommand}" helpers:CursorExtensions.Cursor="Hand" VerticalAlignment="Center"/>
+            <Button Grid.Column="2" Content="Add New Rule" Click="AddNewRule_Click" helpers:CursorExtensions.Cursor="Hand" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}"/>
+            <AutoSuggestBox x:Name="SearchBox" Grid.Column="3" QueryIcon="Find" VerticalAlignment="Center" ToolTipService.ToolTip="Ctrl+F"
+                            PlaceholderText="Search rules and sites" AutomationProperties.Name="Search rules and sites"
+                            Text="{x:Bind ViewModel.SearchText, Mode=TwoWay}">
+                <AutoSuggestBox.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Search_Invoked"/>
+                </AutoSuggestBox.KeyboardAccelerators>
+            </AutoSuggestBox>
+            <ProgressRing Grid.Column="4" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" VerticalAlignment="Center" Width="20" Height="20"/>
+        </Grid>
 
         <ContentDialog x:Name="NewRuleDialog" Title="Add Firewall Rule" PrimaryButtonText="Add" SecondaryButtonText="Cancel" DefaultButton="Primary" IsPrimaryButtonEnabled="False" PrimaryButtonClick="NewRuleDialog_PrimaryButtonClick">
             <StackPanel Spacing="10" Width="400">
@@ -76,12 +90,20 @@
 
         <Pivot Grid.Row="1">
             <PivotItem Header="Inbound">
-                <ListView ItemsSource="{x:Bind ViewModel.InboundRules, Mode=OneWay}" ItemTemplate="{StaticResource FirewallRuleTemplate}" SelectionMode="None" 
-                          Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="10" />
+                <Grid>
+                    <ListView ItemsSource="{x:Bind ViewModel.InboundRules.Matches, Mode=OneWay}" ItemTemplate="{StaticResource FirewallRuleTemplate}" SelectionMode="None" 
+                              Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="10" />
+                    <TextBlock Text="No matches" Visibility="{x:Bind ViewModel.InboundRules.HasNoMatches, Mode=OneWay}" HorizontalAlignment="Center" Margin="0,24"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
+                </Grid>
             </PivotItem>
             <PivotItem Header="Outbound">
-                <ListView ItemsSource="{x:Bind ViewModel.OutboundRules, Mode=OneWay}" ItemTemplate="{StaticResource FirewallRuleTemplate}" SelectionMode="None" 
-                          Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="10" />
+                <Grid>
+                    <ListView ItemsSource="{x:Bind ViewModel.OutboundRules.Matches, Mode=OneWay}" ItemTemplate="{StaticResource FirewallRuleTemplate}" SelectionMode="None" 
+                              Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="10" />
+                    <TextBlock Text="No matches" Visibility="{x:Bind ViewModel.OutboundRules.HasNoMatches, Mode=OneWay}" HorizontalAlignment="Center" Margin="0,24"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
+                </Grid>
             </PivotItem>
             <PivotItem Header="Sites and addresses">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12" Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="16">
@@ -95,7 +117,7 @@
                         <TextBlock Text="{x:Bind BlockedSites.Problem, Mode=OneWay}" Visibility="{x:Bind BlockedSites.HasProblem, Mode=OneWay}"
                                    TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Assertive"/>
                     </StackPanel>
-                    <ListView Grid.Row="2" ItemsSource="{x:Bind BlockedSites.Sites}" SelectionMode="None" AutomationProperties.Name="Blocked sites and addresses">
+                    <ListView Grid.Row="2" ItemsSource="{x:Bind BlockedSites.Sites.Matches, Mode=OneWay}" SelectionMode="None" AutomationProperties.Name="Blocked sites and addresses">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
                                 <Grid ColumnDefinitions="*,Auto" Padding="0,6">
@@ -105,6 +127,8 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
+                    <TextBlock Grid.Row="2" Text="No matches" Visibility="{x:Bind BlockedSites.Sites.HasNoMatches, Mode=OneWay}" HorizontalAlignment="Center" Margin="0,24"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
                 </Grid>
             </PivotItem>
         </Pivot>
