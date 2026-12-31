@@ -75,7 +75,7 @@ try {
     # The uninstaller continues from a temporary copy of itself, which deletes the folder last.
     $clock = [Diagnostics.Stopwatch]::StartNew()
     while ((Test-Path $program) -and $clock.Elapsed.TotalSeconds -lt 60) { Start-Sleep 1 }
-    Assert (-not (Test-Path $program)) "Uninstalling left files: $(Get-ChildItem $program -Recurse -Name | Select-Object -First 10)"
+    if (Test-Path $program) { throw "Uninstalling left files: $(Get-ChildItem $program -Recurse -Name | Select-Object -First 10)" }
     Assert (-not (Get-Process 'NetVanguard.*')) 'Uninstalling left the app or its service running.'
     Assert ((Get-OwnRules).Count -eq 0) 'Uninstalling left blocks in Windows Firewall.'
     Assert (-not (Get-ScheduledTask $startupTask -ErrorAction SilentlyContinue)) 'Uninstalling left the startup task.'
