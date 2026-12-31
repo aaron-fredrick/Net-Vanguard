@@ -1,0 +1,47 @@
+<#
+.SYNOPSIS
+Unpacks the portable zip file, opens the app, and checks that it saves everything in its own folder and can take back its blocks.
+.DESCRIPTION
+Needs administrator rights and a computer without Net-Vanguard, because it removes every block that Net-Vanguard added.
+#>
+param([Parameter(Mandatory)][string]$Path)
+
+$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/Check-Helpers.ps1"
+$stopLimitSeconds = 20
+$otherFolders = (Join-Path $env:ProgramData 'NetVanguard'), (Join-Path $env:LOCALAPPDATA 'NetVanguard')
+
+if ((Test-Path $otherFolders) -contains $true -or (Get-Process 'NetVanguard.*')) { throw 'Net-Vanguard is already on this computer.' }
+
+$folder = Join-Path ([IO.Path]::GetTempPath()) "net vanguard portable $([guid]::NewGuid())"
+Expand-Archive $Path $folder
+$root = (Get-ChildItem $folder -Directory).FullName
+try {
+    $app = Open-App (Join-Path $root 'app\NetVanguard.App.exe')
+    foreach ($item in 'data\netvanguard_stats.db', 'logs\app.jsonl', 'logs\daemon.jsonl') {
+        Assert (Test-Path (Join-Path $root $item)) "$item is missing from the portable folder."
+    }
+    Send-Command SetEndpointBlocked @{ Target = '203.0.113.5'; Blocked = $true } # Reserved for documentation
+    Assert ((Get-OwnRules).Count -eq 2) 'The test block was not added.'
+
+    $app.Kill()
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while (Get-Process 'NetVanguard.*') {
+        if ($clock.Elapsed.TotalSeconds -gt $stopLimitSeconds) { throw 'The service kept running without the app.' }
+        Start-Sleep 1
+    }
+
+    & (Join-Path $root 'daemon\NetVanguard.Daemon.exe') --clean-up | Out-Null
+    Assert ($LASTEXITCODE -eq 0) 'The clean-up failed.'
+    Assert ((Get-OwnRules).Count -eq 0) 'The clean-up left blocks in Windows Firewall.'
+    Assert ((Test-Path $otherFolders) -notcontains $true) 'The portable copy saved something outside its own folder.'
+    Write-Host 'The portable copy ran, saved everything in its own folder, and took back its block.'
+}
+catch {
+    Get-Content (Join-Path $root 'logs\*') -Tail 40 -ErrorAction SilentlyContinue | Write-Host
+    throw
+}
+finally {
+    if ($app -and -not $app.HasExited) { $app.Kill() }
+    Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
+}

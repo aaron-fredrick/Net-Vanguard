@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using NetVanguard.App.Services;
 using NetVanguard.Core.Models;
+using NetVanguard.Core.Storage;
 using System.Collections.ObjectModel;
 
 namespace NetVanguard.App.ViewModels;
@@ -100,8 +101,29 @@ public partial class SettingsViewModel : ObservableObject
         CanChangeStartsWithWindows = true;
     }
 
+    public string DataFolderPath { get; } = DataFolder.Current.Root;
+    public bool IsPortable { get; } = DataFolder.Current.IsPortable;
+    public bool CanMoveData => !IsPortable;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMoveProblem))]
+    public partial string MoveProblem { get; private set; } = string.Empty;
+
+    public bool HasMoveProblem => MoveProblem.Length > 0;
+
+    /// <summary>Returns the folder the data would move to, or null after explaining why it cannot.</summary>
+    public DataFolder? CheckNewDataFolder(string chosenFolder)
+    {
+        var folder = DataFolder.Inside(chosenFolder);
+        MoveProblem = DataMove.FindProblem(DataFolder.Current, folder) ?? string.Empty;
+        return HasMoveProblem ? null : folder;
+    }
+
     [RelayCommand]
     private void OpenLogs() => App.Current.OpenLogsFolder();
+
+    [RelayCommand]
+    private void OpenData() => App.Current.OpenDataFolder();
 
     public SettingsViewModel()
     {

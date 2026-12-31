@@ -178,9 +178,9 @@ Work can start with the recommended choice. Each decision must be settled before
 
 ### 3.3 Installer and release
 - Install the app and daemon in separate folders. Side by side, the daemon crashes on start, because each needs a different build of `CommunityToolkit.Mvvm.dll`. Check the current release zip for this too.
-- **Done:** an installer (D5) puts the app in Program Files. Updating keeps blocks and data. Uninstalling removes our firewall rules, QoS policies and startup task, and asks whether to delete the data. CI installs, updates and uninstalls it.
+- **Done:** an installer (D5) puts the app in Program Files. Updating keeps blocks and data. Uninstalling removes our firewall rules, QoS policies and startup task, and asks whether to delete the data. A portable version keeps everything in its own folder. CI installs, updates and uninstalls the x64 and ARM64 versions, and runs the portable version of all three.
 - Sign the installer, so that Windows does not warn about an unknown publisher. Register the service once it exists (3.2).
-- Test the x86 and ARM64 builds on real devices, or stop offering them.
+- Test the x86 installer on 32-bit Windows 10, or stop offering it. GitHub has no such machine.
 - **Standards:** WEB-P (delivery, rollback), ERR (secure defaults).
 - **Done when:** install, upgrade and uninstall pass on clean Windows 10 and 11 machines.
 

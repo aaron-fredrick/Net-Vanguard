@@ -3,6 +3,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml.Navigation;
 using NetVanguard.App.Services;
 using NetVanguard.Core.Logging;
+using NetVanguard.Core.Storage;
 using System.Diagnostics;
 using System.Security.Principal;
 using System.IO;
@@ -208,23 +209,56 @@ namespace NetVanguard.App
             SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(MainWindow));
         }
 
-        public void OpenLogsFolder()
+        public void OpenLogsFolder() => OpenFolder(DataFolder.Current.Logs);
+
+        public void OpenDataFolder() => OpenFolder(DataFolder.Current.Root);
+
+        private void OpenFolder(string path)
         {
             try
             {
-                SecureDirectory.EnsureExists(LogDirectory.DefaultPath);
-                using var explorer = Process.Start(new ProcessStartInfo { FileName = LogDirectory.DefaultPath, UseShellExecute = true });
+                using var explorer = Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
             }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception)
             {
-                _logger.LogError(ex, "Could not open the logs folder.");
+                _logger.LogError(ex, "Could not open {Folder}.", path);
             }
         }
 
-        /// <summary>Stops the background service, then closes the app.</summary>
         private async Task QuitAsync()
         {
             if (_isQuitting) return;
+
+            await CloseEverythingAsync();
+            Exit();
+        }
+
+        /// <summary>Restarts the app, because neither it nor the service may have a file open while the data is moved.</summary>
+        public async Task MoveDataAsync(DataFolder newFolder)
+        {
+            if (_isQuitting) return;
+
+            await CloseEverythingAsync();
+            try
+            {
+                if (BackgroundService.State != BackgroundServiceState.Stopped) throw new IOException("The background service did not stop.");
+                bool deletedOldCopy = await Task.Run(() => DataMove.Run(DataFolder.Current, newFolder, newFolder.SaveAsChosen));
+                if (!deletedOldCopy) ShowWarning($"Your data was moved, but the old copy could not be deleted. You can delete it yourself:\n\n{DataFolder.Current.Root}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ShowWarning($"Your data was not moved, and is still in {DataFolder.Current.Root}.\n\n{ex.Message}");
+            }
+
+            using var restarted = Process.Start(Environment.ProcessPath!);
+            Exit();
+        }
+
+        private static void ShowWarning(string message) => MessageBox(IntPtr.Zero, message, "Net-Vanguard", 0x30); // MB_ICONWARNING
+
+        /// <summary>Stops the background service, and closes everything of the app that others could see or that holds a file open.</summary>
+        private async Task CloseEverythingAsync()
+        {
             _isQuitting = true;
 
             MainWindow!.AppWindow.Hide();
@@ -233,7 +267,6 @@ namespace NetVanguard.App
 
             _trayIcon?.Dispose();
             _loggerFactory.Dispose();
-            Exit();
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]

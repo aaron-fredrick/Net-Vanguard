@@ -8,6 +8,18 @@ namespace NetVanguard.Core.Services
     /// </summary>
     public static class FirewallRuleValidator
     {
+        /// <summary>Starts the name of every rule that Net-Vanguard adds and removes by itself.</summary>
+        public const string OwnRulePrefix = "Net-Vanguard: ";
+
+        /// <summary>
+        /// Returns why the user cannot add the rule, or null when it is valid. A rule named like Net-Vanguard's own
+        /// would be shown as a block, and uninstalling would remove it.
+        /// </summary>
+        public static string? FindProblemWithUserRule(FirewallRuleModel rule) =>
+            rule.Name?.TrimStart().StartsWith(OwnRulePrefix.TrimEnd(), StringComparison.OrdinalIgnoreCase) == true
+                ? $"Choose another name. Names that start with \"{OwnRulePrefix.TrimEnd()}\" are kept for blocks made by Net-Vanguard."
+                : FindProblem(rule);
+
         /// <summary>
         /// Returns why the rule cannot be created, or null when it is valid.
         /// </summary>

@@ -14,7 +14,7 @@ public sealed class EndpointBlockService(IFirewallManagerService firewall, IAddr
     private static readonly TimeSpan AddressLifetime = TimeSpan.FromDays(1);
     // After a restart it is unknown when an address was last seen. Short, so that frequent restarts cannot keep it forever.
     private static readonly TimeSpan LifetimeAfterRestart = TimeSpan.FromHours(1);
-    private const string RulePrefix = "Net-Vanguard: Site block ";
+    private const string RulePrefix = FirewallRuleValidator.OwnRulePrefix + "Site block ";
     private static readonly FirewallDirection[] Directions = [FirewallDirection.Outbound, FirewallDirection.Inbound];
 
     // Commands and refreshes arrive on different threads.

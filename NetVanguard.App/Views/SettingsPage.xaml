@@ -62,7 +62,26 @@
                                   IsOn="{x:Bind ViewModel.KeepRunningInTray, Mode=TwoWay}"/>
                     <TextBlock Text="When this is off, closing the window also stops monitoring, quotas and upload limits."
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
-                    <Button Content="Open logs folder" Command="{x:Bind ViewModel.OpenLogsCommand}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{ThemeResource SystemControlBackgroundAltHighBrush}" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Data" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Text="Your traffic history, limits and logs are saved in:" />
+                    <TextBlock Text="{x:Bind ViewModel.DataFolderPath}" FontFamily="Consolas" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock Text="This is a portable copy, so its data stays in the program's own folder. To move it, quit Net-Vanguard and move the whole folder."
+                               Visibility="{x:Bind ViewModel.IsPortable, Converter={StaticResource BoolToVisibilityConverter}}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Move data…" Click="OnMoveDataClick"
+                                Visibility="{x:Bind ViewModel.CanMoveData, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <Button Content="Open folder" Command="{x:Bind ViewModel.OpenDataCommand}"/>
+                        <Button Content="Open logs" Command="{x:Bind ViewModel.OpenLogsCommand}"/>
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.MoveProblem, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.HasMoveProblem, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                               Foreground="{ThemeResource SystemFillColorCriticalBrush}" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
                 </StackPanel>
             </Border>
 
