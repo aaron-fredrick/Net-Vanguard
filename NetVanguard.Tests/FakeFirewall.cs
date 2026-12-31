@@ -27,5 +27,8 @@ internal sealed class FakeFirewall : IFirewallManagerService
         rule.RemoteAddresses = remoteAddresses;
     }
 
-    public void DeleteRule(string ruleName) => Rules.RemoveAll(r => r.Name == ruleName);
+    public void DeleteRule(string ruleName)
+    {
+        if (!IgnoresChanges) Rules.RemoveAll(r => r.Name == ruleName);
+    }
 }

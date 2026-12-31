@@ -27,11 +27,13 @@ dotnet run --project NetVanguard.App
 
 The tests do not need administrator rights. The app does, because it reads traffic and changes Windows Firewall.
 
-To build the same zip file as a release:
+To build the same installer and portable zip file as a release, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
 ./scripts/Publish.ps1 -Architecture x64 -Version 0.1.0-local
 ```
+
+Add `-ZipOnly` to do without Inno Setup.
 
 ## Make a change
 

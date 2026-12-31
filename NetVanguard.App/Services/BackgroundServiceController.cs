@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
+using NetVanguard.Core.Storage;
 
 namespace NetVanguard.App.Services;
 
@@ -107,6 +108,12 @@ public sealed class BackgroundServiceController
 
     private async Task<bool> LaunchAsync()
     {
+        if (!DataFolder.Current.IsAvailable)
+        {
+            StartProblem = $"The data folder {DataFolder.Current.Root} cannot be opened. Connect its drive, or choose another folder in Settings.";
+            return false;
+        }
+
         var path = FindExecutable();
         if (path == null)
         {

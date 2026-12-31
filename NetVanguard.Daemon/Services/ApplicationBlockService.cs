@@ -9,8 +9,8 @@ namespace NetVanguard.Daemon.Services;
 /// </summary>
 public sealed class ApplicationBlockService(IFirewallManagerService firewall)
 {
-    public const string QuotaRulePrefix = "Net-Vanguard: QuotaBlock_";
-    private const string UserRulePrefix = "Net-Vanguard: Block ";
+    public const string QuotaRulePrefix = FirewallRuleValidator.OwnRulePrefix + "QuotaBlock_";
+    private const string UserRulePrefix = FirewallRuleValidator.OwnRulePrefix + "Block ";
 
     // Commands and traffic updates arrive on different threads.
     private readonly object _lock = new();
@@ -51,6 +51,18 @@ public sealed class ApplicationBlockService(IFirewallManagerService firewall)
         lock (_lock)
         {
             foreach (var rule in GetOwnRules(QuotaRulePrefix).Where(rule => IsFor(rule, executablePath)).ToList()) firewall.DeleteRule(rule.Name);
+        }
+    }
+
+    /// <summary>Removes every block of an app, also those a quota added. Throws unless Windows confirms that none is left.</summary>
+    public void RemoveAllBlocks()
+    {
+        lock (_lock)
+        {
+            foreach (var rule in GetOwnRules(UserRulePrefix, QuotaRulePrefix).ToList()) firewall.DeleteRule(rule.Name);
+
+            if (GetOwnRules(UserRulePrefix, QuotaRulePrefix).Any())
+                throw new InvalidOperationException("Windows Firewall did not remove every blocked app.");
         }
     }
 

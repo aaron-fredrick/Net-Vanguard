@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using System.Text.Json;
 using NetVanguard.Core.Models;
+using NetVanguard.Core.Storage;
 
 namespace NetVanguard.App.Services;
 
@@ -14,7 +15,7 @@ public class AppSettings
 
 public class SettingsService
 {
-    private static readonly string _appDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NetVanguard");
+    private static readonly string _appDataFolder = DataFolder.Current.IsPortable ? DataFolder.Current.Root : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NetVanguard");
     private static readonly string _settingsFilePath = Path.Combine(_appDataFolder, "settings.json");
 
     private AppSettings _currentSettings;

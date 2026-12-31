@@ -29,7 +29,16 @@ Net-Vanguard installs no driver. It reads traffic events from Windows itself (Ev
 
 ## Getting started
 
-There are no downloads yet, so you need to build it from source.
+There are no downloads yet, so for now you need to [build it from source](#build-and-run). Each release will offer two versions, for x64, ARM64 and x86 (32-bit) Windows:
+
+| | Installer (`setup`) | Portable (`portable` zip file) |
+|---|---|---|
+| Program | In Program Files, with a Start menu shortcut | In the folder you unpack it to |
+| Data | In `C:\ProgramData\NetVanguard`, or a folder you choose | In the program's own folder |
+| Update | Run the newer installer | Unpack the newer version, then copy `data`, `logs` and `settings.json` into it |
+| Start with Windows | Yes | Yes, but less safe: other programs could replace files outside Program Files |
+
+To install without any questions, run the installer with `/VERYSILENT`. Add `/DATADIR="D:\Folder"` to choose the data folder of a first installation.
 
 ### Requirements
 
@@ -54,9 +63,13 @@ To quit completely, right-click the tray icon and choose **Quit**. The backgroun
 
 ### Remove it
 
-1. Unblock the apps and sites you blocked, and delete your quotas. Blocks are Windows Firewall rules, so they stay in place after Net-Vanguard is gone.
-2. Turn off **Start with Windows** in Settings.
-3. Quit from the tray icon, then delete the program folder and `C:\ProgramData\NetVanguard`.
+**Installed with the installer:** open **Settings → Apps → Installed apps** in Windows, find Net-Vanguard and choose **Uninstall**. This closes the app and removes its blocks, upload limits and startup task, then asks whether to delete your history and settings too. Rules you made yourself with **Add New Rule** stay in Windows Firewall.
+
+**Portable or built from source:**
+
+1. Turn off **Start with Windows** in Settings, then quit from the tray icon.
+2. Run `NetVanguard.Daemon.exe --clean-up` as administrator. It is in the `daemon` folder of the portable version. This removes all blocks and upload limits, which would otherwise stay in Windows.
+3. Delete the program folder. If you built from source, also delete `C:\ProgramData\NetVanguard` and `%LOCALAPPDATA%\NetVanguard`.
 
 ## Privacy
 
@@ -64,8 +77,11 @@ Everything stays on your PC. There is no account, telemetry or advertising.
 
 | What | Where | Kept for |
 |---|---|---|
-| App names, contacted addresses, traffic totals, limits | `C:\ProgramData\NetVanguard\data` | Until you delete it |
-| Logs, which can include app names and paths | `C:\ProgramData\NetVanguard\logs` | Up to 14 days |
+| App names, contacted addresses, traffic totals, limits | `data` in the data folder | Until you delete it |
+| Logs, which can include app names and paths | `logs` in the data folder | Up to 14 days |
+| Theme, units and tray preferences | `%LOCALAPPDATA%\NetVanguard` | Until you delete it |
+
+The data folder is `C:\ProgramData\NetVanguard` unless you choose another. **Settings → Data** shows it and can move it. Only administrators can change these files, and other users cannot read them. The portable version keeps all of this in its own folder, without that protection on drives that do not support it, such as most USB sticks.
 
 To show names instead of numbers, Net-Vanguard looks up the addresses your apps contact. Those lookups go to the DNS server your PC already uses.
 

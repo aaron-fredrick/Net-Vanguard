@@ -14,7 +14,7 @@ public sealed class EndpointBlockService(IFirewallManagerService firewall, IAddr
     private static readonly TimeSpan AddressLifetime = TimeSpan.FromDays(1);
     // After a restart it is unknown when an address was last seen. Short, so that frequent restarts cannot keep it forever.
     private static readonly TimeSpan LifetimeAfterRestart = TimeSpan.FromHours(1);
-    private const string RulePrefix = "Net-Vanguard: Site block ";
+    private const string RulePrefix = FirewallRuleValidator.OwnRulePrefix + "Site block ";
     private static readonly FirewallDirection[] Directions = [FirewallDirection.Outbound, FirewallDirection.Inbound];
 
     // Commands and refreshes arrive on different threads.
@@ -43,6 +43,18 @@ public sealed class EndpointBlockService(IFirewallManagerService firewall, IAddr
         }
     }
 
+    /// <summary>Removes the block of every site and address. Throws unless Windows confirms that none is left.</summary>
+    public void RemoveAllBlocks()
+    {
+        lock (_lock)
+        {
+            foreach (var rule in GetOwnRules().ToList()) firewall.DeleteRule(rule.Name);
+            _domainAddresses.Clear();
+
+            if (GetOwnRules().Any()) throw new InvalidOperationException("Windows Firewall did not remove every blocked site.");
+        }
+    }
+
     /// <summary>Adds the domain's new addresses to its block, and drops those it has not had for a day.</summary>
     /// <exception cref="InvalidOperationException">No address was found. The block stays as it was.</exception>
     public void RefreshDomain(EndpointTarget domain)
@@ -56,7 +68,7 @@ public sealed class EndpointBlockService(IFirewallManagerService firewall, IAddr
 
     private void Block(EndpointTarget target)
     {
-        var rules = firewall.GetAllRules().Where(rule => rule.Name.StartsWith(RulePrefix)).ToDictionary(rule => rule.Name);
+        var rules = GetOwnRules().ToDictionary(rule => rule.Name);
         string remoteAddresses = target.IsDomain
             ? string.Join(',', FindDomainAddresses(target.Name, rules.GetValueOrDefault(RuleName(target, FirewallDirection.Outbound))))
             : target.Name;
@@ -107,6 +119,8 @@ public sealed class EndpointBlockService(IFirewallManagerService firewall, IAddr
         foreach (var rule in firewall.GetAllRules().Where(rule => names.Contains(rule.Name)).ToList()) firewall.DeleteRule(rule.Name);
         _domainAddresses.Remove(target.Name);
     }
+
+    private IEnumerable<FirewallRuleModel> GetOwnRules() => firewall.GetAllRules().Where(rule => rule.Name.StartsWith(RulePrefix));
 
     /// <summary>Never empty, because a rule without addresses would block the whole internet.</summary>
     private IEnumerable<string> FindDomainAddresses(string domain, FirewallRuleModel? existingRule)
