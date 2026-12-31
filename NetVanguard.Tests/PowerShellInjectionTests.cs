@@ -22,7 +22,7 @@ public class PowerShellInjectionTests
     public void A_value_reaches_the_script_as_plain_text(string name)
     {
         // Prints character codes, so the result does not depend on the console's encoding.
-        var output = new WindowsPowerShell().Run("([int[]][char[]]$env:NV_APP) -join ','", new Dictionary<string, string> { ["NV_APP"] = name });
+        var output = new WindowsPowerShell(WindowsPowerShell.DefaultTimeout).Run("([int[]][char[]]$env:NV_APP) -join ','", new Dictionary<string, string> { ["NV_APP"] = name });
 
         Assert.Equal(string.Join(',', name.Select(c => (int)c)), output.Trim());
     }
@@ -41,7 +41,7 @@ public class PowerShellInjectionTests
     [Fact]
     public void Only_modules_that_come_with_windows_are_loaded()
     {
-        var output = new WindowsPowerShell().Run("$env:PSModulePath", new Dictionary<string, string>());
+        var output = new WindowsPowerShell(WindowsPowerShell.DefaultTimeout).Run("$env:PSModulePath", new Dictionary<string, string>());
 
         Assert.Equal(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\Modules"), output.Trim(), ignoreCase: true);
     }
@@ -50,9 +50,18 @@ public class PowerShellInjectionTests
     public void A_failing_script_is_reported_with_its_reason()
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
-            new WindowsPowerShell().Run("throw 'the reason'; Write-Output done", new Dictionary<string, string>()));
+            new WindowsPowerShell(WindowsPowerShell.DefaultTimeout).Run("throw 'the reason'; Write-Output done", new Dictionary<string, string>()));
 
         Assert.Contains("the reason", error.Message);
+    }
+
+    [Fact]
+    public void A_script_that_takes_too_long_is_stopped()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            new WindowsPowerShell(TimeSpan.FromSeconds(1)).Run("Start-Sleep 60", new Dictionary<string, string>()));
+
+        Assert.Contains("did not finish within 1 seconds", error.Message);
     }
 
     private static List<(string Script, string PolicyName)> CallsFor(string name)

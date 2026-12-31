@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/Check-Helpers.ps1"
 $saveLimitSeconds = 20
 $stopLimitSeconds = 20
+$missingDrive = 'B:'
 $otherFolders = (Join-Path $env:ProgramData 'NetVanguard'), (Join-Path $env:LOCALAPPDATA 'NetVanguard')
 
 if ((Test-Path $otherFolders) -contains $true -or (Get-Process 'NetVanguard.*')) { throw 'Net-Vanguard is already on this computer.' }
@@ -37,8 +38,11 @@ try {
         Start-Sleep 1
     }
 
-    & (Join-Path $root 'daemon\NetVanguard.Daemon.exe') --clean-up | Out-Null
-    Assert ($LASTEXITCODE -eq 0) 'The clean-up failed.'
+    # The data can be on a drive that was unplugged. The blocks must still go.
+    Assert (-not (Test-Path "$missingDrive\")) "This check needs $missingDrive to be unused."
+    $cleanUpOutput = & (Join-Path $root 'daemon\NetVanguard.Daemon.exe') "--Storage:Directory=$missingDrive\data" "--FileLogging:Directory=$missingDrive\logs" --clean-up 2>&1
+    if ($LASTEXITCODE -ne 0) { $cleanUpOutput | Out-String | Write-Host }
+    Assert ($LASTEXITCODE -eq 0) 'The clean-up failed without the drive that holds the data.'
     Assert ((Get-OwnRules).Count -eq 0) 'The clean-up left blocks in Windows Firewall.'
     Assert ((Test-Path $otherFolders) -notcontains $true) 'The portable copy saved something outside its own folder.'
     Write-Host 'The portable copy ran, saved everything in its own folder, and took back its block.'
