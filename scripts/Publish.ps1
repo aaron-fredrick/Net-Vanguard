@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Builds the installer and the zip file that a release offers for download, and their SHA-256 checksums.
+Builds the installer and the portable zip file that a release offers for download, and their SHA-256 checksums.
 .DESCRIPTION
 The installer needs Inno Setup 6 (https://jrsoftware.org/isinfo.php). Use -ZipOnly to do without it.
 #>
@@ -13,7 +13,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path $PSScriptRoot
 $output = Join-Path $repository 'publish'
-$name = "Net-Vanguard-$Version-win-$Architecture"
+$name = "Net-Vanguard-$Version-portable-$Architecture"
 $folder = Join-Path $output $name
 $zip = "$folder.zip"
 
@@ -44,6 +44,9 @@ foreach ($file in 'app\NetVanguard.App.exe', 'daemon\NetVanguard.Daemon.exe') {
     if (-not (Test-Path (Join-Path $folder $file))) { throw "$file is missing from the published files." }
 }
 Copy-Item (Join-Path $repository 'LICENSE.md'), (Join-Path $repository 'README.md'), (Join-Path $repository 'THIRD-PARTY-NOTICES.md') $folder
+
+# DataFolder.cs looks for this file. The installer leaves it out.
+Set-Content (Join-Path $folder 'portable.txt') 'This file makes Net-Vanguard save its history, limits, settings and logs in this folder. Keep it here.'
 
 Compress-Archive $folder $zip -Force
 Write-Checksum $zip

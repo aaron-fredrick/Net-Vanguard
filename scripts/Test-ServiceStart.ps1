@@ -12,7 +12,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot/Send-Command.ps1"
+. "$PSScriptRoot/Check-Helpers.ps1"
 $startLimitSeconds = 30
 $trafficLimitSeconds = 60
 $blockLimitSeconds = 90

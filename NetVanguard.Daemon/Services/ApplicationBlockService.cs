@@ -9,8 +9,8 @@ namespace NetVanguard.Daemon.Services;
 /// </summary>
 public sealed class ApplicationBlockService(IFirewallManagerService firewall)
 {
-    public const string QuotaRulePrefix = "Net-Vanguard: QuotaBlock_";
-    private const string UserRulePrefix = "Net-Vanguard: Block ";
+    public const string QuotaRulePrefix = FirewallRuleValidator.OwnRulePrefix + "QuotaBlock_";
+    private const string UserRulePrefix = FirewallRuleValidator.OwnRulePrefix + "Block ";
 
     // Commands and traffic updates arrive on different threads.
     private readonly object _lock = new();

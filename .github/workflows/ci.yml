@@ -53,10 +53,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  installer:
-    name: Install, update and uninstall
-    runs-on: windows-latest
+  package:
+    name: Install and run (${{ matrix.architecture }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { architecture: x64, runner: windows-latest }
+          - { architecture: arm64, runner: windows-11-arm }
+          # GitHub has no 32-bit Windows, which the x86 installer needs. The portable version also runs on 64-bit Windows.
+          - { architecture: x86, runner: windows-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,14 +74,18 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Build the installer
-        run: ./scripts/Publish.ps1 -Architecture x64 -Version 0.0.0-check
+      - name: Build the installer and the portable version
+        run: ./scripts/Publish.ps1 -Architecture ${{ matrix.architecture }} -Version 0.0.0-check
 
       - name: Turn on Windows Firewall
         run: Set-NetFirewallProfile -All -Enabled True
 
+      - name: Check that the portable version saves everything in its own folder
+        run: ./scripts/Test-Portable.ps1 -Path publish/Net-Vanguard-0.0.0-check-portable-${{ matrix.architecture }}.zip
+
       - name: Check that it installs, updates and leaves nothing behind
-        run: ./scripts/Test-Installer.ps1 -Path publish/Net-Vanguard-0.0.0-check-setup-x64.exe
+        if: ${{ matrix.architecture != 'x86' }}
+        run: ./scripts/Test-Installer.ps1 -Path publish/Net-Vanguard-0.0.0-check-setup-${{ matrix.architecture }}.exe
 
   dependency-review:
     name: Review new dependencies

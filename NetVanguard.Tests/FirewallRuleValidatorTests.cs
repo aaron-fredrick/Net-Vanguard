@@ -46,6 +46,19 @@ namespace NetVanguard.Tests
             Assert.NotNull(FirewallRuleValidator.FindProblem(rule));
         }
 
+        [Theory]
+        [InlineData("Net-Vanguard: Site block example.com (Outbound)", false)]
+        [InlineData(" net-vanguard:Block my app", false)]
+        [InlineData("Net-Vanguard helper", true)]
+        public void Users_cannot_name_a_rule_like_one_of_our_own(string name, bool isAccepted)
+        {
+            var rule = CreateRule(@"C:\Apps\app.exe");
+            rule.Name = name;
+
+            Assert.Equal(isAccepted, FirewallRuleValidator.FindProblemWithUserRule(rule) == null);
+            Assert.Null(FirewallRuleValidator.FindProblem(rule));
+        }
+
         private static FirewallRuleModel CreateRule(string? applicationName, bool appliesToAllApplications = false) => new()
         {
             Name = "Test rule",

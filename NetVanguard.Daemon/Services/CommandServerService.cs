@@ -102,6 +102,7 @@ namespace NetVanguard.Daemon.Services
                         var ruleToAdd = JsonSerializer.Deserialize<FirewallRuleModel>(request.Payload);
                         if (ruleToAdd != null)
                         {
+                            if (FirewallRuleValidator.FindProblemWithUserRule(ruleToAdd) is { } problem) throw new ArgumentException(problem);
                             _firewallService.AddRule(ruleToAdd);
                             _logger.LogInformation("Added firewall rule {RuleName}: {RuleAction} {RuleDirection} for {ApplicationPath}.",
                                 ruleToAdd.Name, ruleToAdd.Action, ruleToAdd.Direction, ruleToAdd.ApplicationName ?? "all apps");

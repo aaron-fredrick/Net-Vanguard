@@ -1,4 +1,4 @@
-using NetVanguard.Core.Logging;
+using NetVanguard.Core.Storage;
 
 namespace NetVanguard.Daemon;
 
@@ -7,8 +7,7 @@ public sealed class StorageOptions
 {
     private const string FileName = "netvanguard_stats.db";
 
-    public string Directory { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NetVanguard", "data");
+    public string Directory { get; set; } = DataFolder.Current.Database;
 
     /// <summary>Creates the folder, and brings across a database that an earlier version kept beside the program.</summary>
     public string PrepareDatabase()

@@ -31,7 +31,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Build the installer and the zip file
+      - name: Build the installer and the portable version
         run: ./scripts/Publish.ps1 -Architecture $env:ARCHITECTURE -Version $env:GITHUB_REF_NAME.Substring(1)
         env:
           ARCHITECTURE: ${{ matrix.architecture }}
