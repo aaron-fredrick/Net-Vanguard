@@ -20,7 +20,8 @@
 - **One-click block:** cut an app off from the internet. The block follows the app when an update moves it to a new version folder.
 - **Data quotas:** block an app when it has used a set amount. Quotas and usage survive a restart.
 - **Block sites and addresses:** block a domain, IP address or range for every app, in both directions.
-- **Firewall rules:** view, search, add, turn off and delete Windows Firewall rules.
+- **Search:** find a process by name, ID or path, a domain or IP address, or a firewall rule. Press Ctrl+F to start typing.
+- **Firewall rules:** view, add, turn off and delete Windows Firewall rules.
 - **Runs in the tray:** closing the window keeps monitoring going. Starting with Windows is optional.
 - **Your choice of display:** light or dark theme, and MB or MiB.
 

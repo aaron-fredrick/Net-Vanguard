@@ -1,4 +1,6 @@
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using NetVanguard.App.Helpers;
 using NetVanguard.App.ViewModels;
 using NetVanguard.Core.Models;
@@ -15,6 +17,10 @@ namespace NetVanguard.App.Views
             this.InitializeComponent();
             this.DataContext = ViewModel;
         }
+
+        // The dashboard stays loaded while another page is open. Focusing a hidden box fails, which leaves Ctrl+F to that page.
+        private void Search_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) =>
+            args.Handled = SearchBox.Focus(FocusState.Keyboard);
 
         private async void SetLimit_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {

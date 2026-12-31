@@ -79,11 +79,16 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="16" Margin="0,0,0,12">
+                <Grid Grid.Row="0" ColumnSpacing="16" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*" MaxWidth="320"/>
+                    </Grid.ColumnDefinitions>
                     <TextBlock Text="Network Showcase" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/>
                     
                     <!-- View Switcher -->
-                    <StackPanel Orientation="Horizontal" Background="{ThemeResource SystemControlBackgroundAltMediumBrush}" Padding="4" CornerRadius="4">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Background="{ThemeResource SystemControlBackgroundAltMediumBrush}" Padding="4" CornerRadius="4">
                         <Button helpers:CursorExtensions.Cursor="Hand" Content="All processes" Command="{x:Bind ViewModel.SwitchViewCommand}" CommandParameter="Process" 
                                 Background="{x:Bind ViewModel.IsProcessView, Mode=OneWay, Converter={StaticResource BoolToAccentConverter}}" Padding="12,4"/>
                         <Button helpers:CursorExtensions.Cursor="Hand" Content="Apps only" ToolTipService.ToolTip="Hides Windows' own processes, such as svchost" Command="{x:Bind ViewModel.SwitchViewCommand}" CommandParameter="Apps" 
@@ -93,7 +98,15 @@
                         <Button helpers:CursorExtensions.Cursor="Hand" Content="Domains" Command="{x:Bind ViewModel.SwitchViewCommand}" CommandParameter="Domain" 
                                 Background="{x:Bind ViewModel.IsDomainView, Mode=OneWay, Converter={StaticResource BoolToAccentConverter}}" Padding="12,4"/>
                     </StackPanel>
-                </StackPanel>
+
+                    <AutoSuggestBox x:Name="SearchBox" Grid.Column="2" QueryIcon="Find" VerticalAlignment="Center" ToolTipService.ToolTip="Ctrl+F"
+                                    PlaceholderText="{x:Bind ViewModel.SearchHint, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.SearchHint, Mode=OneWay}"
+                                    Text="{x:Bind ViewModel.SearchText, Mode=TwoWay}" Visibility="{x:Bind ViewModel.IsSearchVisible, Mode=OneWay}">
+                        <AutoSuggestBox.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Search_Invoked"/>
+                        </AutoSuggestBox.KeyboardAccelerators>
+                    </AutoSuggestBox>
+                </Grid>
 
                 <Grid Grid.Row="1">
                     <Grid.ColumnDefinitions>
@@ -258,6 +271,9 @@
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
+
+                        <TextBlock Grid.Row="1" Text="No matches" Visibility="{x:Bind ViewModel.HasNoMatches, Mode=OneWay}" HorizontalAlignment="Center" Margin="0,24"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
                     </Grid>
 
                     <!-- Row 1 Separator -->
