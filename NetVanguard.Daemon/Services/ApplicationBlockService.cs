@@ -54,6 +54,18 @@ public sealed class ApplicationBlockService(IFirewallManagerService firewall)
         }
     }
 
+    /// <summary>Removes every block of an app, also those a quota added. Throws unless Windows confirms that none is left.</summary>
+    public void RemoveAllBlocks()
+    {
+        lock (_lock)
+        {
+            foreach (var rule in GetOwnRules(UserRulePrefix, QuotaRulePrefix).ToList()) firewall.DeleteRule(rule.Name);
+
+            if (GetOwnRules(UserRulePrefix, QuotaRulePrefix).Any())
+                throw new InvalidOperationException("Windows Firewall did not remove every blocked app.");
+        }
+    }
+
     /// <summary>Throws unless Windows confirms the requested state.</summary>
     public void SetBlocked(string executablePath, bool blocked)
     {
