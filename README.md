@@ -54,6 +54,10 @@ To quit completely, right-click the tray icon and choose **Quit**. The backgroun
 
 ### Remove it
 
+**Installed with the installer:** open **Settings → Apps → Installed apps** in Windows, find Net-Vanguard and choose **Uninstall**. This closes the app and removes its blocks, upload limits and startup task, then asks whether to delete your history and settings too. Rules you made yourself with **Add New Rule** stay in Windows Firewall.
+
+**Built from source or unpacked from a zip file:**
+
 1. Unblock the apps and sites you blocked, and delete your quotas. Blocks are Windows Firewall rules, so they stay in place after Net-Vanguard is gone.
 2. Turn off **Start with Windows** in Settings.
 3. Quit from the tray icon, then delete the program folder and `C:\ProgramData\NetVanguard`.

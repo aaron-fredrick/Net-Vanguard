@@ -30,6 +30,7 @@ builder.Services.AddSingleton<EndpointBlockService>();
 builder.Services.AddSingleton<ICommandServerService, CommandServerService>();
 builder.Services.AddSingleton<IWindowsPowerShell, WindowsPowerShell>();
 builder.Services.AddSingleton<IQosThrottlingService, QosThrottlingService>();
+builder.Services.AddSingleton<WindowsCleanUp>();
 
 var storage = new StorageOptions();
 builder.Configuration.GetSection("Storage").Bind(storage);
@@ -51,6 +52,11 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
     logger.LogCritical(e.ExceptionObject as Exception, "The daemon is closing because of an unhandled error.");
     foreach (var provider in host.Services.GetServices<ILoggerProvider>()) provider.Dispose();
 };
+
+if (args.Contains(WindowsCleanUp.Argument))
+{
+    using (host) return host.Services.GetRequiredService<WindowsCleanUp>().TryRun() ? 0 : 1;
+}
 
 host.Run();
 return 0;

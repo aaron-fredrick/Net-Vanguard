@@ -33,7 +33,7 @@ Work can start with the recommended choice. Each decision must be settled before
 | D2 | When does a quota reset? | Count from when the limit was created, with a manual reset. Add monthly resets in v0.3. | 1.4 |
 | D3 | What do we do with domain and adapter limits? | Remove them from the UI and reject them in the daemon until they can be enforced. | 1.2 |
 | D4 | Who may change firewall rules and limits? | Administrators, plus members of a local group the installer creates. Other users can only view. | 3.1 |
-| D5 | Which installer? | A signed MSI, because it can register a Windows service and clean up on uninstall. | 3.3 |
+| D5 | Which installer? | Settled: Inno Setup. It is simpler than an MSI, comes with GitHub's build machines, and can still register a Windows service later. | 3.3 |
 
 ## Phase 0: a safe base to work from
 
@@ -178,7 +178,8 @@ Work can start with the recommended choice. Each decision must be settled before
 
 ### 3.3 Installer and release
 - Install the app and daemon in separate folders. Side by side, the daemon crashes on start, because each needs a different build of `CommunityToolkit.Mvvm.dll`. Check the current release zip for this too.
-- Build a signed installer that registers the service (D5). Uninstall removes our firewall rules, QoS policies and service, and asks whether to keep the data.
+- **Done:** an installer (D5) puts the app in Program Files. Updating keeps blocks and data. Uninstalling removes our firewall rules, QoS policies and startup task, and asks whether to delete the data. CI installs, updates and uninstalls it.
+- Sign the installer, so that Windows does not warn about an unknown publisher. Register the service once it exists (3.2).
 - Test the x86 and ARM64 builds on real devices, or stop offering them.
 - **Standards:** WEB-P (delivery, rollback), ERR (secure defaults).
 - **Done when:** install, upgrade and uninstall pass on clean Windows 10 and 11 machines.
