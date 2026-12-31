@@ -50,7 +50,8 @@ Write-Checksum $zip
 
 if (-not $ZipOnly) {
     $installer = "Net-Vanguard-$Version-setup-$Architecture"
-    & $innoSetup /Qp "/DVersion=$Version" "/DNumericVersion=$($Version.Split('-')[0])" "/DArchitecture=$Architecture" `
+    $windows = @{ x64 = 'x64os'; x86 = 'x86os'; arm64 = 'arm64' }[$Architecture] # Inno Setup's names
+    & $innoSetup /Qp "/DVersion=$Version" "/DNumericVersion=$($Version.Split('-')[0])" "/DWindows=$windows" `
         "/DSource=$folder" "/O$output" "/F$installer" (Join-Path $repository 'installer\Net-Vanguard.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Building the installer failed.' }
     Write-Checksum (Join-Path $output "$installer.exe")

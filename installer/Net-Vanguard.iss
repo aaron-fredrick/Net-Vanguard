@@ -1,10 +1,5 @@
-; Built by scripts/Publish.ps1, which passes Version, NumericVersion, Architecture and Source (the published files).
-
-#if Architecture == "arm64"
-  #define Windows "arm64"
-#else
-  #define Windows Architecture + "os"
-#endif
+; Built by scripts/Publish.ps1, which passes Version, NumericVersion, Windows (the kind of Windows it is for)
+; and Source (the published files).
 
 [Setup]
 ; Identifies earlier installations, so it must never change.
@@ -17,9 +12,7 @@ AppSupportURL=https://github.com/aaron-fredrick/Net-Vanguard/issues
 VersionInfoVersion={#NumericVersion}
 MinVersion=10.0.19041
 ArchitecturesAllowed={#Windows}
-#if Architecture != "x86"
-ArchitecturesInstallIn64BitMode={#Windows}
-#endif
+ArchitecturesInstallIn64BitMode=x64os or arm64
 ; Always Program Files: the app runs as administrator, so other programs must not be able to replace its files.
 DefaultDirName={autopf}\Net-Vanguard
 DisableDirPage=yes
