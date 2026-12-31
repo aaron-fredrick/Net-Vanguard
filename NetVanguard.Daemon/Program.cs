@@ -17,20 +17,30 @@ var fileLogging = new OtlpFileLoggerOptions { FileName = "daemon", ServiceName =
 builder.Configuration.GetSection("FileLogging").Bind(fileLogging);
 builder.Logging.AddOtlpFile(fileLogging);
 
-// Register Core Services
-builder.Services.AddSingleton<IEtwMonitorService, EtwMonitorService>();
-builder.Services.AddSingleton<IProcessMapperService, ProcessMapperService>();
+bool isCleanUp = args.Contains(WindowsCleanUp.Argument);
+
+// Everything that changes Windows. The clean-up needs only these.
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<ITrafficAggregationService, TrafficAggregationService>();
-builder.Services.AddSingleton<IPipeServerService, PipeServerService>();
 builder.Services.AddSingleton<IFirewallManagerService, WindowsFirewallService>();
 builder.Services.AddSingleton<ApplicationBlockService>();
 builder.Services.AddSingleton<IAddressResolver, AddressResolver>();
 builder.Services.AddSingleton<EndpointBlockService>();
-builder.Services.AddSingleton<ICommandServerService, CommandServerService>();
-builder.Services.AddSingleton<IWindowsPowerShell, WindowsPowerShell>();
+builder.Services.AddSingleton<IWindowsPowerShell>(_ => new WindowsPowerShell(isCleanUp ? WindowsCleanUp.PowerShellTimeout : WindowsPowerShell.DefaultTimeout));
 builder.Services.AddSingleton<IQosThrottlingService, QosThrottlingService>();
-builder.Services.AddSingleton<WindowsCleanUp>();
+
+if (isCleanUp)
+{
+    // Runs before the saved data is opened, because its drive can be missing.
+    builder.Services.AddSingleton<WindowsCleanUp>();
+    using var cleanUpHost = builder.Build();
+    return cleanUpHost.Services.GetRequiredService<WindowsCleanUp>().TryRun() ? 0 : 1;
+}
+
+builder.Services.AddSingleton<IEtwMonitorService, EtwMonitorService>();
+builder.Services.AddSingleton<IProcessMapperService, ProcessMapperService>();
+builder.Services.AddSingleton<ITrafficAggregationService, TrafficAggregationService>();
+builder.Services.AddSingleton<IPipeServerService, PipeServerService>();
+builder.Services.AddSingleton<ICommandServerService, CommandServerService>();
 
 var storage = new StorageOptions();
 builder.Configuration.GetSection("Storage").Bind(storage);
@@ -52,11 +62,6 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
     logger.LogCritical(e.ExceptionObject as Exception, "The daemon is closing because of an unhandled error.");
     foreach (var provider in host.Services.GetServices<ILoggerProvider>()) provider.Dispose();
 };
-
-if (args.Contains(WindowsCleanUp.Argument))
-{
-    using (host) return host.Services.GetRequiredService<WindowsCleanUp>().TryRun() ? 0 : 1;
-}
 
 host.Run();
 return 0;
