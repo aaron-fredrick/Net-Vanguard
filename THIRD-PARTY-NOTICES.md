@@ -13,7 +13,7 @@ Net-Vanguard includes the components below. Each keeps its own license, and the 
 | SQLitePCLRaw | SourceGear, LLC | [Apache 2.0](#apache-license-20) |
 | SQLite | None | [Public domain](https://www.sqlite.org/copyright.html) |
 | Microsoft Edge WebView2 | Microsoft Corporation | [WebView2 license](#microsoft-edge-webview2-license) |
-| Windows App SDK | Microsoft Corporation | [Microsoft Software License Terms](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/1.8.260921001/License) |
+| Windows App SDK | Microsoft Corporation | [Microsoft Software License Terms](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2/License) |
 
 ## MIT License
 

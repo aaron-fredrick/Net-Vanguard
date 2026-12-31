@@ -14,6 +14,8 @@ updates:
       # These follow the .NET version, so take a new major version only together with a .NET upgrade.
       - dependency-name: Microsoft.Extensions.*
         update-types: [version-update:semver-major]
+      - dependency-name: Microsoft.Data.Sqlite
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
