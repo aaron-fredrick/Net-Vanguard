@@ -1,4 +1,6 @@
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using NetVanguard.App.ViewModels;
 using NetVanguard.Core.Models;
 using NetVanguard.Core.Services;
@@ -8,7 +10,7 @@ namespace NetVanguard.App.Views
     public sealed partial class FirewallPage : Page
     {
         public FirewallViewModel ViewModel { get; }
-        public BlockedSitesViewModel BlockedSites { get; } = new();
+        public BlockedSitesViewModel BlockedSites => ViewModel.BlockedSites;
 
         public FirewallPage()
         {
@@ -18,9 +20,15 @@ namespace NetVanguard.App.Views
             _ = BlockedSites.LoadAsync();
         }
 
+        private void Search_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) =>
+            args.Handled = SearchBox.Focus(FocusState.Keyboard);
+
         private async void BlockSite_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         {
-            if (await BlockedSites.SetBlockedAsync(SiteInput.Text, true)) SiteInput.Text = string.Empty;
+            if (!await BlockedSites.SetBlockedAsync(SiteInput.Text, true)) return;
+
+            SiteInput.Text = string.Empty;
+            ViewModel.SearchText = string.Empty; // Otherwise the search could hide the new entry.
         }
 
         private async void UnblockSite_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) =>
