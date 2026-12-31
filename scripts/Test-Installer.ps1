@@ -45,6 +45,9 @@ function Uninstall([string]$Log, [string[]]$Options = @()) {
 $folder = Join-Path ([IO.Path]::GetTempPath()) "net-vanguard-setup-$([guid]::NewGuid())"
 New-Item $folder -ItemType Directory | Out-Null
 try {
+    $refused = Start-Process $installer '/VERYSILENT', '/SUPPRESSMSGBOXES', '/DATADIR="\\server\share"' -PassThru -Wait
+    Assert ($refused.ExitCode -ne 0 -and -not (Test-Path $program)) 'Setup accepted a network folder for the data.'
+
     Invoke-Setup $installer "$folder\install.txt" "/DATADIR=`"$chosenFolder`""
     Assert (Test-Path $shortcut) 'There is no Start menu shortcut.'
     Open-App $app | Out-Null

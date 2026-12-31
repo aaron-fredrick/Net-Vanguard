@@ -58,12 +58,15 @@ const
   StartupTask = '/TN "Net-Vanguard"';
   SettingsKey = 'Software\Net-Vanguard';
   FixedDrive = 3;
+  SupportsPermissions = 8;
 
 var
   DataPage: TInputDirWizardPage;
   IsFirstInstallation: Boolean;
 
 function GetDriveType(RootPath: String): Cardinal; external 'GetDriveTypeW@kernel32.dll stdcall setuponly';
+function GetVolumeInformation(RootPath, Name: String; NameSize: Cardinal; var SerialNumber, MaxNameLength, Features: Cardinal;
+  FileSystem: String; FileSystemSize: Cardinal): Boolean; external 'GetVolumeInformationW@kernel32.dll stdcall setuponly';
 
 function DefaultDataFolder: String;
 begin
@@ -102,14 +105,21 @@ begin
   Result := IsFirstInstallation and (CompareText(GetDataFolder(''), DefaultDataFolder) <> 0);
 end;
 
-{ The app runs as administrator, which does not see the user's network drives. Other drives can be unplugged. }
+{ The same rules as in DataMove.cs. The app runs as administrator, which does not see the user's network drives,
+  other drives can be unplugged, and without permissions every user of the PC could read the history. }
 function FindDataFolderProblem: String;
 var
-  Folder: String;
+  Folder, Drive: String;
+  SerialNumber, MaxNameLength, Features: Cardinal;
 begin
+  if not IsFirstInstallation then Exit;
+
   Folder := GetDataFolder('');
-  if IsFirstInstallation and ((Copy(Folder, 2, 2) <> ':\') or (GetDriveType(Copy(Folder, 1, 3)) <> FixedDrive)) then
-    Result := 'Choose a folder on a drive inside this PC for your data.';
+  Drive := Copy(Folder, 1, 3);
+  if (Copy(Folder, 2, 2) <> ':\') or (GetDriveType(Drive) <> FixedDrive) then
+    Result := 'Choose a folder on a drive inside this PC for your data.'
+  else if not GetVolumeInformation(Drive, '', 0, SerialNumber, MaxNameLength, Features, '', 0) or ((Features and SupportsPermissions) = 0) then
+    Result := 'Choose a drive formatted as NTFS for your data, so that your history can be protected.';
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;

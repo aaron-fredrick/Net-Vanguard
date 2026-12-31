@@ -8,6 +8,7 @@ param([Parameter(Mandatory)][string]$Path)
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/Check-Helpers.ps1"
+$saveLimitSeconds = 20
 $stopLimitSeconds = 20
 $otherFolders = (Join-Path $env:ProgramData 'NetVanguard'), (Join-Path $env:LOCALAPPDATA 'NetVanguard')
 
@@ -18,14 +19,19 @@ Expand-Archive $Path $folder
 $root = (Get-ChildItem $folder -Directory).FullName
 try {
     $app = Open-App (Join-Path $root 'app\NetVanguard.App.exe')
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     foreach ($item in 'data\netvanguard_stats.db', 'logs\app.jsonl', 'logs\daemon.jsonl') {
-        Assert (Test-Path (Join-Path $root $item)) "$item is missing from the portable folder."
+        # The app only starts its log once it knows that the service keeps running.
+        while (-not (Test-Path (Join-Path $root $item))) {
+            if ($clock.Elapsed.TotalSeconds -gt $saveLimitSeconds) { throw "$item is missing from the portable folder." }
+            Start-Sleep 1
+        }
     }
     Send-Command SetEndpointBlocked @{ Target = '203.0.113.5'; Blocked = $true } # Reserved for documentation
     Assert ((Get-OwnRules).Count -eq 2) 'The test block was not added.'
 
     $app.Kill()
-    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $clock.Restart()
     while (Get-Process 'NetVanguard.*') {
         if ($clock.Elapsed.TotalSeconds -gt $stopLimitSeconds) { throw 'The service kept running without the app.' }
         Start-Sleep 1
